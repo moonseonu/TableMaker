@@ -1,4 +1,4 @@
-import {$, esc} from '../common/util.js';
+import {$} from '../common/util.js';
 import {GITHUB_API} from '../settings/GitHubAccount.js';
 import {ImportPlan} from '../import/ImportPlan.js';
 import {ProjectNote} from './ProjectNote.js';
@@ -20,7 +20,7 @@ const ago = t => {
 // (Projects 목록에 link로. 되돌리기 기록에 섞이지 않게 탭 묶음과는 따로).
 // 연결된 프로젝트는 탭 줄 오른쪽 고정 칸에 ↻: 누르면 GitHub을 확인해 받을 것을 목록으로 보여 주고, 고른 파일로 같은 탭을 새 내용으로 바꾼다(새 테이블은 탭으로 더한다).
 // 열 때 · 탭으로 돌아올 때 · 보는 동안 1분마다 브랜치 끝 커밋을 확인한다. 조건부 요청이라 안 바뀌었으면 304(한도에 안 셈).
-// 새 커밋이 있으면 ↻에 점, 위에 '○○님이 새로 저장했어요 · [갱신하기]' 띠.
+// 새 커밋이 있으면 ↻에 점.
 // ↻를 누르면 받을 목록 창(SyncPicker: 신규 · 수정)에서 고른 파일만 받는다. 내 변경도 있는 파일은 ⚠ 체크를 빼 둔다.
 // GitHub에서만 지운 파일은 여기서 탭을 지우지 않는다(여기가 원본. 다음 커밋 때 새 파일로 다시 올라간다).
 // 여기서 지운 탭은 GitHubCommit이 다음 커밋에 '삭제'로 올린다.
@@ -47,7 +47,7 @@ export class GitHubSync {
     this.mark();
   }
 
-  // GitHub 쪽에 새 커밋이 있나 (↻의 점, 띠)
+  // GitHub 쪽에 새 커밋이 있나 (↻의 점)
   get fresh() { return !!(this.link && this.latest && this.latest.sha !== this.link.sha && this.latestKey === this.key); }
 
   get key() { const l = this.link; return l && `${l.owner}/${l.repo}@${l.branch}`; }
@@ -72,7 +72,7 @@ export class GitHubSync {
   }
 
   // 브랜치 끝이 움직였어도 연결된 폴더의 파일이 그대로면(코드만 바꾼 커밋, 브랜치 합치기 등) 알림 없이 '맞춤'으로 기록한다.
-  // 폴더 파일이 바뀌었거나 새로 생겼을 때만(= ↻가 실제로 받을 것이 있을 때만) ↻의 점과 띠를 띄운다.
+  // 폴더 파일이 바뀌었거나 새로 생겼을 때만(= ↻가 실제로 받을 것이 있을 때만) ↻에 점을 띄운다.
   // 폴더 목록은 브랜치 끝이 새 커밋일 때 한 번만 받는다 (평소 확인은 조건부 요청이라 한도에 안 셈)
   async check() {
     const l = this.link;
@@ -93,23 +93,11 @@ export class GitHubSync {
     this.mark();
   }
 
-  // ↻의 점과 알림 띠를 지금 상태로
+  // ↻의 점을 지금 상태로. 누가 · 무엇을 저장했는지는 ↻를 눌러 뜨는 갱신 창(SyncPicker)에서 본다
+  // (예전의 탭 줄 위 알림 띠는 표를 밀어내서 없앴다)
   mark() {
     const btn = $('ghSync');
     if (btn) { btn.classList.toggle('new', this.fresh); btn.title = this.tip(); }
-    let bar = document.querySelector('.ghbar');
-    if (!this.fresh || this.closed === this.latest.sha) { bar?.remove(); return; }
-    if (!bar) {
-      bar = Object.assign(document.createElement('div'), {className: 'ghbar'});
-      bar.onclick = e => {
-        if (e.target.closest('[data-sync]')) this.sync();
-        else if (e.target.closest('[data-close]')) { this.closed = this.latest.sha; bar.remove(); } // 이 커밋은 다시 띄우지 않는다 (↻의 점은 남음)
-      };
-      $('tabs').before(bar);
-    }
-    const c = this.latest, who = c.author?.login || c.commit?.author?.name || '누군가', msg = (c.commit?.message || '').split('\n')[0];
-    bar.innerHTML = `<span><b>${esc(who)}</b>님이 GitHub에 새로 저장했어요 · <span class="dim">${esc(msg)}</span></span>` +
-      '<button data-sync class="primary">갱신하기</button><button data-close class="ico" title="닫기 (↻로 언제든 갱신할 수 있습니다)">✕</button>';
   }
 
   // 연결 만들기 · 다시 맞추기: 지금 GitHub 브랜치 끝과 폴더 바로 아래 파일들의 번호를 기억한다

@@ -178,9 +178,6 @@ body.tabgrab, body.tabgrab *{cursor:grabbing !important}
 #ghSync.busy{pointer-events:none}
 #ghSync.busy span{animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-/* 새 커밋 알림 띠 */
-.ghbar{display:flex;gap:10px;align-items:center;padding:6px 12px;background:var(--accent-tint);border-top:1px solid var(--line)}
-.ghbar > span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tab input{width:120px;background:var(--bg);border:1px solid var(--accent);border-radius:3px;padding:0 4px}
 /* 탭 ⚙ 테이블 설정 메뉴 (TableMenu.js) */
 .tablemenu .menu .tmlock{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:4px;cursor:pointer;white-space:nowrap}

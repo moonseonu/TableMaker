@@ -75,7 +75,7 @@ export class App {
     this.projectMenu.render();
     this.memo.load();
     this.show(this.workbook.cur);
-    this.githubSync.setLink(this.projects.current.link); // 프로젝트마다 연결이 다르다 (↻ · 띠를 그 프로젝트 것으로)
+    this.githubSync.setLink(this.projects.current.link); // 프로젝트마다 연결이 다르다 (↻를 그 프로젝트 것으로)
   }
 
   show(i) {
