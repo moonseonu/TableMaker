@@ -89,7 +89,7 @@ export class App {
   changed({errors, warns}) {
     this.errors = errors;
     if (errors) this.status(`오류 ${errors}개`, 'bad');
-    else if (warns) this.status(`경고 ${warns}개`, 'warn'); // 다른 테이블과 ID 자릿수 겹침, 참조 대상에 없는 ID (칸에 마우스를 올리면 이유)
+    else if (warns) this.status(`경고 ${warns}개`, 'warn'); // 다른 테이블과 같은 ID 번호, 참조 대상에 없는 ID (칸에 마우스를 올리면 이유)
     else this.status('');
     this.lookup.refresh();
     this.meta.refresh();

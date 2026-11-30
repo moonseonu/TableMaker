@@ -76,7 +76,8 @@ export class CellKeys {
 
   // ID 칸을 떠나면 그 행을 제자리로 옮기고(새 열 타입이 정해질 때도 다시 그린다), 커서는 옮겨 간 칸에 그대로 둔다.
   // 데이터 칸은 행이 자리를 옮기니 행 자체로 다시 찾고, 머리줄·빈 줄·빈 열은 화면 위치(pos)로 찾는다
-  // edited: ID를 고친 행. 정렬로 그 행이 다른 자리로 옮겨 가면 그 행이 화면 가운데 오게 스크롤한다(어디로 갔는지 보이게).
+  // edited: ID를 고친 행. 정렬로 그 행이 다른 자리로 옮겨 갔을 때, 커서가 그 행에 남아 있으면(Tab · ←→로 옆 칸) 그 행이 화면 가운데 오게 따라간다.
+  // 커서가 다른 행으로 넘어갔으면(Enter · ↑↓ · 다른 줄 클릭) 넘어간 커서 기준으로 화면을 그대로 둔다(ID를 차례로 고칠 때 Enter만 이어 치게)
   // 그 밖에는 스크롤을 건드리지 않는다(다시 그려도 보던 자리 그대로, render)
   resortKeepFocus(edited) {
     setTimeout(() => {
@@ -85,11 +86,11 @@ export class CellKeys {
       const row = p && a.dataset.r != null ? t.rows[+a.dataset.r] : null;
       const filled = p && a.hasAttribute('data-ghostrow') && a.value; // 빈 줄에 미리 채운 다음 번호는 지키기
       this.render();
-      const now = edited ? t.rows.indexOf(edited) : -1, moved = now >= 0 && now !== was;
+      const now = edited ? t.rows.indexOf(edited) : -1, moved = now >= 0 && now !== was && row === edited;
       if (moved) this.centerRow(now);
       const ri = row ? t.rows.indexOf(row) : p && p.r;
       // 가운데로 옮겨서 커서 칸이 화면 밖이면, 그 칸을 찾느라 스크롤을 되돌리지 않고 커서만 맡겨 둔다(키를 누르면 돌아온다, VirtualRows)
-      if (moved && row && !this.el.querySelector(`input[data-r="${ri}"][data-c="${p.c}"]`)) {
+      if (moved && !this.el.querySelector(`input[data-r="${ri}"][data-c="${p.c}"]`)) {
         this.cursor = {r: ri, c: p.c, mode: 'select'};
         this.el.tabIndex = -1;
         this.el.focus({preventScroll: true});

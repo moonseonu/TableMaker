@@ -165,17 +165,17 @@ export class Table {
     return new Set(this.cols.flatMap((c, i) => !c.name || d.has(c.name) ? [i] : []));
   }
 
-  // 칸 하나의 문제. 오류면 {bad}, 다른 테이블과 ID 자릿수가 겹치면 {warn}
-  // ctx: 겹치는 ID, 다른 테이블 자릿수, 참조 대상의 ID 목록(참조할 때만)
+  // 칸 하나의 문제. 오류면 {bad}, 다른 테이블에 같은 ID 번호가 있으면 {warn}
+  // ctx: 겹치는 ID, 다른 테이블의 ID 번호, 참조 대상의 ID 목록(참조할 때만)
   checkCell(r, c, ctx) {
     const v = this.rows[r][c], col = this.cols[c];
     if (col.linked) return {}; // 참조 대상에서 가져온 값
     if (col.id) {
       if (!/^\d+$/.test(v) || ctx.dupIds.has(v)) return {bad: 'ID 번호가 비었거나, 숫자가 아니거나, 다른 행과 겹칩니다'};
       // 참조 대상에 없는 ID는 경고만: 오타일 수도 있지만, 이 테이블에만 일부러 둔 행(Object의 Player 등)도 흔하다
-      const lens = ctx.otherLens.get(String(+v).length);
+      const other = ctx.otherIds.get(String(+v));
       const warn = ctx.refIds && !ctx.refIds.has(String(+v)) ? `${this.refs.join(' · ')}에 ${+v}이(가) 없습니다 (이 테이블에만 있는 행이면 괜찮습니다)`
-        : lens ? `${lens.name} 테이블도 ${String(+v).length}자리 ID를 씁니다 (예: ${lens.ex})` : '';
+        : other ? `${other} 테이블에도 ${+v}이(가) 있습니다 (접두사는 JSON에 안 나가서 같은 번호가 됩니다)` : '';
       // 우클릭으로 숨긴 경고는 칠하지 않는다(hushed: 다시 보기 메뉴와 툴팁용)
       return !warn ? {} : this.quiet.includes(String(+v)) ? {hushed: warn} : {warn};
     }

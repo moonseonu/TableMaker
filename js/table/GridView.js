@@ -248,7 +248,7 @@ export class GridView {
       t.rows[+el.dataset.r][el.dataset.c] = el.value.toLowerCase();
       return this.resortKeepFocus();
     }
-    if (col && col.id && (t.sortOf().c === 0 || t.refs.length)) this.resortKeepFocus(t.rows[+el.dataset.r]); // 고친 ID의 행이 자리를 옮기면 그 행을 가운데로
+    if (col && col.id && (t.sortOf().c === 0 || t.refs.length)) this.resortKeepFocus(t.rows[+el.dataset.r]); // 고친 ID의 행이 자리를 옮기면, 커서가 그 행에 남았을 때만(Tab) 그 행을 가운데로
     // 빈 줄에 미리 채운 번호를 받지 않고 다른 데로 가면 지운다 (행으로 친 게 아니니까)
     if (el.hasAttribute('data-ghostrow') && el.type !== 'checkbox') el.value = '';
   }

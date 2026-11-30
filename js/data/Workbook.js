@@ -128,9 +128,9 @@ export class Workbook {
     return out;
   }
 
-  // 칸 검사에 쓰는 표 전체 정보 (겹치는 ID, 다른 테이블 ID 자릿수, 참조 대상 ID)
+  // 칸 검사에 쓰는 표 전체 정보 (겹치는 ID, 다른 테이블의 ID 번호, 참조 대상 ID)
   checkCtx(t) {
-    return {dupIds: dups(t.rows.map(r => r[0])), otherLens: this.otherIdLengths(t), refIds: this.refIds(t)};
+    return {dupIds: dups(t.rows.map(r => r[0])), otherIds: this.otherIds(t), refIds: this.refIds(t)};
   }
 
   // 테이블의 오류(빨간 칸·이름이 비었거나 겹치는 열) 수. 화면에 열려 있지 않은 탭도 센다 (저장 전 확인용)
@@ -196,17 +196,18 @@ export class Workbook {
 
   findByName(name) { return [...this.tables].reverse().find(t => t.name === name); }
 
-  // 접두사는 JSON에 안 나가므로 Item_1000과 Object_1000은 둘 다 1000이 된다. 테이블마다 ID 자릿수(100단위, 1000단위…)를
-  // 다르게 쓰면 안 겹치니, 다른 테이블이 이미 쓰는 자릿수를 알려준다(막지는 않음). 자릿수 → {테이블 이름, 예시 번호}
-  // 접두사를 JSON에 포함하는 테이블은 접두사로 구분되니 비교하지 않는다. 참조로 이어진 묶음(refGroup)끼리는 같은 번호를 쓰는 게 맞으니 뺀다
-  otherIdLengths(table) {
+  // 접두사는 JSON에 안 나가므로 Item_1000과 Object_1000은 둘 다 1000이 된다. 다른 테이블에 같은 번호가 실제로 있으면 알려준다(막지는 않음).
+  // (예전엔 같은 자릿수만 써도 알렸지만, 모든 테이블이 같은 자릿수에 맨 앞자리로 나누는 방식(1xxxxxxxx · 2xxxxxxxx)에서 다 노래져서 실제 겹침만 본다)
+  // 접두사를 JSON에 포함하는 테이블은 접두사로 구분되니 비교하지 않는다. 참조로 이어진 묶음(refGroup)끼리는 같은 번호를 쓰는 게 맞으니 뺀다.
+  // → {번호: 그 번호를 가진 첫 테이블 이름}
+  otherIds(table) {
     const m = new Map(), group = this.refGroup(table);
     if (!table.hasId || table.prefixInJson) return m;
     for (const t of this.tables) {
       if (group.has(t) || !t.hasId || t.prefixInJson) continue;
       for (const r of t.rows) {
-        const len = /^\d+$/.test(r[0]) && String(+r[0]).length;
-        if (len && !m.has(len)) m.set(len, {name: t.name, ex: +r[0]});
+        const id = /^\d+$/.test(r[0]) && String(+r[0]);
+        if (id && !m.has(id)) m.set(id, t.name);
       }
     }
     return m;
