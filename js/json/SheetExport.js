@@ -8,9 +8,9 @@ import {Table} from '../data/Table.js';
 // 값은 엑셀 칸 종류에 맞춰 넘긴다: 숫자 열은 숫자, Bool 열은 참 · 거짓, 나머지는 글자 (CSV는 모두 글자)
 export class SheetExport {
   static rows(t, {types, prefix} = {}) {
-    const pre = prefix && t.prefix;
+    const pre = prefix && t.textPrefix; // 숫자 접두사(12)는 옵션과 상관없이 JSON처럼 합친 번호(121001)로
     const typeWord = c => c.id ? (pre ? 'string' : 'int') : c.type;
-    const body = t.rows.map(r => t.cols.map((c, i) => SheetExport.cell(c.id && pre && r[i] !== '' ? t.prefix + r[i] : r[i], c.id ? (pre ? 'string' : 'int') : c.type)));
+    const body = t.rows.map(r => t.cols.map((c, i) => SheetExport.cell(c.id && (pre || t.numPrefix) && r[i] !== '' ? t.prefix + r[i] : r[i], c.id ? (pre ? 'string' : 'int') : c.type)));
     return [t.cols.map(c => c.name), ...(types ? [t.cols.map(typeWord)] : []), ...body];
   }
 
@@ -23,7 +23,7 @@ export class SheetExport {
   }
 
   static metaRows(t, {prefix} = {}) {
-    return [['Column', 'Description', 'Type'], ...t.cols.map(c => [c.name, c.desc || '', c.id ? (prefix && t.prefix ? 'String' : 'Int') : Table.TYPES[c.type]])];
+    return [['Column', 'Description', 'Type'], ...t.cols.map(c => [c.name, c.desc || '', c.id ? (prefix && t.textPrefix ? 'String' : 'Int') : Table.TYPES[c.type]])];
   }
 
   // 칸 배열 → CSV 글자 (쉼표 · 따옴표 · 줄바꿈이 든 칸은 따옴표로 감싼다). 엑셀에서 한글이 깨지지 않게 맨 앞에 BOM

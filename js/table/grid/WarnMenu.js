@@ -9,7 +9,7 @@ export class WarnMenu {
     const td = e.target.closest('td.warn, td.hushed'), el = td && td.querySelector('input[data-r]');
     if (!el || !this.el.contains(td)) return;
     e.preventDefault();
-    const t = this.t, id = String(+t.rows[+el.dataset.r][0]), hushed = td.classList.contains('hushed');
+    const t = this.t, id = t.idKey(t.rows[+el.dataset.r][0]), hushed = td.classList.contains('hushed');
     CtxMenu.show(e.clientX, e.clientY, [{label: hushed ? '경고 다시 보기' : '이 경고 숨기기', run: () => {
       t.quiet = hushed ? t.quiet.filter(x => x !== id) : [...t.quiet, id];
       this.update();

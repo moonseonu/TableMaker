@@ -53,7 +53,7 @@ export class DataLookup {
       if (!t.hasId) continue;
       for (const r of t.rows) {
         if (!/^\d+$/.test(r[0])) continue;
-        const id = String(+r[0]);
+        const id = t.idKey(r[0]);
         if (!id.startsWith(q)) continue;
         if (!m.has(id)) m.set(id, new Set());
         m.get(id).add(t.name);

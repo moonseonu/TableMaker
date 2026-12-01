@@ -246,7 +246,7 @@ export class RangeSelect {
     const g = this.range(), t = this.t, keep = this.sel;
     if (t.locked) return; // 잠근 테이블
     for (let r = g.top; r <= g.bottom; r++) for (let c = g.left; c <= g.right; c++) if (!t.cols[c].linked) t.rows[r][c] = '';
-    this.render(true);
+    this.render();
     this.focusCell(this.anchor.r, this.anchor.c);
     this.sel = keep;
     this.paintSel();

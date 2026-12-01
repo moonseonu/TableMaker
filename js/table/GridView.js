@@ -54,7 +54,7 @@ export class GridView {
 
   // ---------- 그리기 ----------
 
-  render(keepOrder) {
+  render() {
     const t = this.t, box = this.el.parentElement;
     // 스크롤은 사용자가 휠 · 끌기로 옮길 때만: 다시 그려도 보던 자리 그대로, 탭을 바꾸면 그 테이블에서 보던 자리로
     if (this.lastT) (this.scrolls ||= new WeakMap()).set(this.lastT, {top: box.scrollTop, left: box.scrollLeft});
@@ -66,7 +66,6 @@ export class GridView {
     if (this.el.contains(document.activeElement) || document.activeElement === this.el) document.activeElement.blur();
     this.rendering = false;
     this.cursor = null;
-    if (!keepOrder) t.autoSort();
     this.restoreSel(); // 이 테이블에서 고르던 범위(점선으로 늘린 줄 포함)를 되살린다. 탭을 바꿨다 와도 그대로
     this.fillK = 0; // 늘려 보이던 점선 줄도 다시 그리면 없어진다 (FillSeries)
     this.app.workbook.syncRef(t);
@@ -145,7 +144,7 @@ export class GridView {
       el.closest('td').classList.toggle('warn', !!warn);
       el.closest('td').classList.toggle('hushed', !!hushed);
       el.title = bad || warn || (hushed ? `경고 숨김 · ${hushed}` : '');
-      if (el.dataset.c === '0' && this.t.hasId) this.paintIdColor(el.closest('td'), el.value); // ID 첫 자리 색 띠 (IdColor)
+      if (el.dataset.c === '0' && this.t.hasId) this.paintIdColor(el.closest('td'), this.t.rows[+el.dataset.r][0]); // ID 색 띠 (IdColor)
     });
     this.markDigits();
   }
@@ -155,7 +154,7 @@ export class GridView {
   onEdit(e) {
     const t = this.t, el = e.target, c = +el.dataset.c;
     // 잠근 테이블: 체크박스(Space 등)로 바뀐 값은 되돌린다. 보기 설정(ID 색 구분)만 바꿀 수 있다
-    if (t.locked && !el.classList.contains('digitcolor')) { if (el.type === 'checkbox') this.render(); return; }
+    if (t.locked && !el.classList.contains('digitcolor') && !el.classList.contains('colorplace')) { if (el.type === 'checkbox') this.render(); return; }
     if (el.hasAttribute('data-ghost')) {
       if (e.isComposing || e.type === 'change' || !el.value) return; // 한글 조합 중에 다시 그리면 글자가 깨진다
       const nc = t.cols.length, header = el.classList.contains('cname');
@@ -169,23 +168,26 @@ export class GridView {
       return;
     }
     if (el.hasAttribute('data-ghostrow')) {
-      // 체크박스는 change, 글자는 input으로만 받는다 (한 번 클릭에 둘 다 와서 행이 두 개 생기지 않게)
-      const box = el.type === 'checkbox';
-      if (box ? e.type !== 'change' : e.type === 'change' || e.isComposing || !el.value) return;
-      const r = t.newRow();
-      r[c] = box ? 'true' : el.value;
-      // ID가 아닌 칸(Name 등)부터 적으면 ID는 지금 가장 큰 번호의 다음 번호로 채운다 (ID가 하나도 없으면 비워 둠)
-      if (t.hasId && !t.cols[c].id) { const max = t.maxId() || ''; r[0] = t.nextId(max, t.stepBefore(max)) || ''; }
-      t.rows.push(r);
-      this.render(true); // 다 적기 전엔 자리를 옮기지 않는다. 칸을 떠날 때 resortKeepFocus가 정렬한다
-      const nel = this.at(t.rows.length - 1, c);
-      if (box) nel.focus(); else { this.focusEnd(nel); this.suggest(nel, e); }
+      // 글자: 적는 동안은 빈 줄 칸에 그대로 두고, 칸을 떠날 때(Enter · Tab · 화살표 · 클릭) 행으로 만든다 (commitGhost).
+      // 적는 중에 다시 그리면 한글 입력기가 다음 글자를 옛 칸에 조합하다 잃어서, 두 번째 글자가 사라졌다
+      if (el.type !== 'checkbox') {
+        if (e.type === 'change') return;
+        el.dataset.typed = el.value ? '1' : '';
+        if (e.type === 'input' && !e.isComposing) this.suggest(el, e);
+        return;
+      }
+      if (e.type !== 'change') return; // 체크박스는 change로만 (한 번 클릭에 input도 와서 행이 두 개 생기지 않게)
+      el.value = 'true';
+      const row = this.commitGhost(el);
+      this.render();
+      this.at(t.rows.indexOf(row), c)?.focus();
       return;
     }
     if (el.classList.contains('pout')) { t.prefixOut = el.checked; this.update(); return; }
-    if (el.classList.contains('digitcolor')) { // ID 첫 자리로 색 구분 켜기 · 끄기
+    if (el.classList.contains('digitcolor') || el.classList.contains('colorplace')) { // ID ⚙: 색 구분 켜기 · 끄기, 몇의 자리로 (IdColor)
       if (e.type !== 'change') return;
-      t.digitColor = el.checked;
+      if (el.classList.contains('colorplace')) { if (/^10*$/.test(el.value.trim()) && el.value.trim().length <= 10) t.colorPlace = +el.value.trim(); } // 1 · 10 · 100…이 아니면 그대로 (다시 그리면 원래 값)
+      else t.digitColor = el.checked;
       this.render();
       this.el.querySelector('.idopt').open = true; // 설정 창은 열어 둔 채로
       return;
@@ -201,6 +203,8 @@ export class GridView {
     }
     if (el.classList.contains('prefix')) {
       t.prefix = el.value.trim();
+      // 다 적고 나면(change) 다시 그린다: 숫자 접두사면 칸에 그 뒤 번호만 보이게 (적는 동안은 이름표만 바꿔서 커서가 안 튄다)
+      if (e.type === 'change') { this.render(); this.el.querySelector('.idopt').open = true; return; }
       this.el.querySelectorAll('.pre').forEach(p => p.textContent = t.prefix);
       this.el.querySelector('.idopt summary').classList.toggle('set', !!(t.prefix || t.refs.length));
       this.update();
@@ -226,7 +230,7 @@ export class GridView {
     if (e.type !== 'change') this.suggest(el, e);
   }
 
-  // ID 칸을 떠날 때 정렬하고, 참조 중이면 가져온 열도 새 ID로 채운다
+  // 칸을 떠날 때: 자동 완성 받기, 새 열 타입 정하기, 참조 중이면 가져온 열을 새 ID로, 빈 줄에 적은 것은 행으로
   // (값을 바꿨는지와 상관없이: 빈 행에서 한 번에 붙여넣으면 change가 안 온다)
   onFocusOut(e) {
     const el = e.target, t = this.t;
@@ -248,9 +252,12 @@ export class GridView {
       t.rows[+el.dataset.r][el.dataset.c] = el.value.toLowerCase();
       return this.resortKeepFocus();
     }
-    if (col && col.id && (t.sortOf().c === 0 || t.refs.length)) this.resortKeepFocus(t.rows[+el.dataset.r]); // 고친 ID의 행이 자리를 옮기면, 커서가 그 행에 남았을 때만(Tab) 그 행을 가운데로
-    // 빈 줄에 미리 채운 번호를 받지 않고 다른 데로 가면 지운다 (행으로 친 게 아니니까)
-    if (el.hasAttribute('data-ghostrow') && el.type !== 'checkbox') el.value = '';
+    if (col && col.id && t.refs.length) this.resortKeepFocus(); // 참조 중이면 가져온 열을 새 ID로 다시 채운다
+    // 빈 줄: 적은 것이 있으면 행으로 만들고 누른 곳으로 커서를 그대로. 미리 채운 번호만 있으면(받지 않고 떠남) 지운다
+    if (el.hasAttribute('data-ghostrow') && el.type !== 'checkbox') {
+      if (el.dataset.typed === '1' && el.value !== '') { this.commitGhost(el); return this.resortKeepFocus(); }
+      el.value = '';
+    }
   }
 
   // 더블클릭: 이름 칸은 고치기, 글자 칸은 칸 어디를 눌러도(글자 오른쪽 빈 곳 · ID 접두사 쪽도) 수정 시작.
@@ -270,7 +277,7 @@ export class GridView {
     if (b.id === 'flipView') { t.flip = !t.flip; this.render(); }
     else if (b.id === 'typeToggle') { this.showTypes(this.typesHidden); this.stickHeads(); }
     else if (b.dataset.link) { const c = t.cols[+b.dataset.link]; c.unlink = !c.unlink; this.render(); }
-    else if (b.dataset.sort) { t.sortBy(+b.dataset.sort); this.render(); }
+    else if (b.dataset.sort) { b.closest('details').open = false; t.sortRows(+b.dataset.sort); this.render(); } // ID 정렬 창의 오름 · 내림: 누를 때 한 번만
     else if (b.hasAttribute('data-refload')) this.importRefIds(); // ID ⚙ → ID 불러오기 (RefImport)
     else if (b.dataset.delcol) {
       const c = t.cols[+b.dataset.delcol], i = +b.dataset.delcol, filled = t.rows.filter(r => r[i] !== '').length;

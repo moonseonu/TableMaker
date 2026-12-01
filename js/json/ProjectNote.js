@@ -18,7 +18,7 @@ export class ProjectNote {
       '| 순서 | 테이블 | 보기 | 숨긴 경고 | 열 너비 |\n|---|---|---|---|---|\n' +
       tables.map((t, i) => {
         const widths = t.cols.filter(c => c.width).map(c => `${c.name}=${c.width}`); // 직접 정한 열 너비 (예: Line=420)
-        return `| ${i + 1} | ${names[i]} | ${t.flip ? '세로' : '가로'}${t.digitColor === false ? ' · 색 구분 끔' : ''} | ${t.quiet.length ? t.quiet.join(', ') : '-'} | ${widths.length ? widths.join(', ') : '-'} |`;
+        return `| ${i + 1} | ${names[i]} | ${t.flip ? '세로' : '가로'}${t.digitColor === false ? ' · 색 구분 끔' : ''}${t.colorPlace !== 1000 ? ` · 색 ${t.colorPlace}의 자리` : ''} | ${t.quiet.length ? t.quiet.join(', ') : '-'} | ${widths.length ? widths.join(', ') : '-'} |`;
       }).join('\n') + '\n';
   }
 
@@ -29,7 +29,7 @@ export class ProjectNote {
     if (n < 0) return [];
     const list = (r, i) => i >= 0 && r[i] && r[i] !== '-' ? r[i].split(/\s*,\s*/).filter(Boolean) : [];
     return rows.slice(1).filter(r => r[n]).map(r => ({
-      name: r[n], flip: v >= 0 && r[v].startsWith('세로'), digitColor: !(v >= 0 && r[v].includes('색 구분 끔')), quiet: list(r, q),
+      name: r[n], flip: v >= 0 && r[v].startsWith('세로'), digitColor: !(v >= 0 && r[v].includes('색 구분 끔')), colorPlace: v >= 0 && +(/색 (10*)의 자리/.exec(r[v]) || [])[1] || 1000, quiet: list(r, q),
       widths: Object.fromEntries(list(r, w).map(s => s.split('=')).filter(([k, px]) => k && +px > 0).map(([k, px]) => [k, +px])),
     }));
   }
@@ -41,7 +41,7 @@ export class ProjectNote {
     for (const r of note) {
       const t = added.get(r.name);
       if (!t) continue;
-      Object.assign(t, {flip: r.flip, quiet: r.quiet, digitColor: r.digitColor});
+      Object.assign(t, {flip: r.flip, quiet: r.quiet, digitColor: r.digitColor, colorPlace: r.colorPlace});
       for (const c of t.cols) if (r.widths?.[c.name]) c.width = r.widths[c.name];
     }
     [...new Set([...ordered, ...mine])].forEach((t, i) => wb.tables[slots[i]] = t);

@@ -54,12 +54,15 @@ export class VirtualRows {
       if (w.first < old.first) top.insertAdjacentHTML('afterend', this.rowsHtml(w.first, old.first - 1));
       if (w.last > old.last) bot.insertAdjacentHTML('beforebegin', this.rowsHtml(old.last + 1, w.last));
     }
+    // 바꿔 끼운 바로 다음, 브라우저가 높이를 재기 전에(아래 focus · 높이 재기) 빈 줄 높이를 새 범위로 맞춘다.
+    // 맨 아래 쪽은 그리는 행이 적어서, 옛 빈 줄 높이 그대로 재면 표가 잠깐 짧아져 스크롤이 위로 잘렸다가(튕김) 다시 내려갔다
+    this.win = w;
+    this.setPads();
     const p = this.cursor, back = p && document.activeElement === this.el && p.r >= w.first && p.r <= w.last
       && this.el.querySelector(`input[data-r="${p.r}"][data-c="${p.c}"]`);
     if (back) { back.focus({preventScroll: true}); this.cursor = null; }
     this.rendering = false;
     if (back) this.setMode(back, p.mode || 'select');
-    this.win = w;
     if (this.hintFor && !this.hintFor.el.isConnected) this.hideHint();
     // 처음 그렸을 때 실제 행 높이로 맞추고 다시 계산. 소수점까지 재야 수천 행에서 빈 줄 높이가 어긋나지 않는다
     const tr = top.nextElementSibling, h = tr !== bot && tr.getBoundingClientRect().height;

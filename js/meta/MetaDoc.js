@@ -22,7 +22,7 @@ export class MetaDoc {
   // 설명서(.md): 프로그래머에게 넘기거나 커밋에 함께 넣는 용도
   static toMd(t) {
     const type = c => !c.id || !t.prefix ? t.typeName(c)
-      : t.prefixOut ? `ID · String (\`${t.prefix}\` + 번호)` : `ID · Int (작성 시 접두사 \`${t.prefix}\`)`;
+      : t.prefixInJson ? `ID · String (\`${t.prefix}\` + 번호)` : t.numPrefix ? `ID · Int (\`${t.prefix}\` + 번호를 합친 정수)` : `ID · Int (작성 시 접두사 \`${t.prefix}\`)`;
     return `# ${t.name}\n\n${t.desc ? t.desc + '\n\n' : ''}| 컬럼 | 타입 | 설명 |\n|---|---|---|\n` +
       t.cols.map(c => `| ${mdEsc(c.name)} | ${type(c)} | ${mdEsc(c.desc)} |`).join('\n') + '\n';
   }
@@ -46,7 +46,11 @@ export class MetaDoc {
       let m;
       if (col.id) {
         const pre = /`([^`]*)`/.exec(type);
-        if (pre && !t.prefix) t.prefix = pre[1];
+        if (pre && !t.prefix) {
+          t.prefix = pre[1];
+          // 숫자 접두사: JSON에는 합친 번호(121001)로 나갔으니 칸에는 뒤 번호(1001)만 남긴다
+          if (t.numPrefix) t.rows.forEach(r => { if (r[i].startsWith(t.numPrefix)) r[i] = r[i].slice(t.numPrefix.length); });
+        }
         t.prefixOut = /^ID · (String|문자)/.test(type) && !!t.prefix;
       } else if ((m = /^(.+?) · (.+)에서 가져옴$/.exec(type))) {
         if (t.hasId) for (const n of m[2].split(/\s*,\s*/)) if (!t.refs.includes(n)) t.refs.push(n); // 이 열은 참조를 켜면 다시 연결된다

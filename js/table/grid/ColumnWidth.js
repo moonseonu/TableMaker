@@ -72,7 +72,7 @@ export class ColumnWidth {
       if (!dragging) return; // 누르기만 했다
       document.body.classList.remove('colresizing');
       this.t.cols[i].width = widthAt(ev);
-      this.render(true);
+      this.render();
     };
     document.addEventListener('mousemove', move);
     document.addEventListener('mouseup', up);
@@ -85,7 +85,7 @@ export class ColumnWidth {
     e.preventDefault();
     e.stopPropagation();
     delete this.t.cols[+grip.dataset.grip].width;
-    this.render(true);
+    this.render();
   }
 
   // 정한 너비보다 긴 글은 마우스를 올리면 전체를 툴팁으로

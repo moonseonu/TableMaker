@@ -9,10 +9,10 @@ const CAP = 100; // '쓰는 곳' 표에 보여 줄 줄 수
 export class LookupResult {
   constructor(tables, id) {
     this.id = id;
-    const eq = v => /^\d+$/.test(v) && String(+v) === id;
+    const eq = v => /^\d+$/.test(v) && String(+v) === id, own = (t, v) => /^\d+$/.test(v) && t.idKey(v) === id; // ID 열은 숫자 접두사까지 합친 번호로
     const owners = [];
     for (const t of tables) {
-      const row = t.hasId && t.rows.find(r => eq(r[0]));
+      const row = t.hasId && t.rows.find(r => own(t, r[0]));
       if (row) owners.push({t, row});
     }
     const names = new Set(owners.map(o => o.t.name)), joins = o => o.t.refs.some(n => names.has(n));
@@ -70,7 +70,7 @@ export class LookupResult {
       });
     });
     // 조회는 보기만 한다(고치기는 표에서만: 검사 · 정렬 · 되돌리기가 거기 있어서). 값 칸을 누르면 그 테이블의 그 칸으로 (필드 이름 칸은 누르는 곳이 아니다)
-    return `<div class="lkoh"><span class="lkid">${esc(root.prefix + this.id)}</span><span class="lksrc">${esc(root.name)}</span></div><table class="lkobj">${rows}</table>`;
+    return `<div class="lkoh"><span class="lkid">${esc(root.textPrefix + this.id)}</span><span class="lksrc">${esc(root.name)}</span></div><table class="lkobj">${rows}</table>`;
   }
 
   // 값은 타입에 맞게: 빈 값 –, Bool ✓ · ✗, Enum 배지, 숫자는 고정폭, 이름이 ID로 끝나는 칸의 번호는 눌러서 그 ID로 다시 조회

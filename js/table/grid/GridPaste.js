@@ -24,7 +24,7 @@ export class GridPaste {
     if (rows.length === 1 && rows[0].length === 1) {
       // 한 칸짜리: 입력·수정 중이면 브라우저 기본 붙여넣기(커서 자리에), 고른 상태면 칸 값을 통째로 바꾼다(엑셀과 같게)
       if (!this.isCellText(el) || el.dataset.mode !== 'select') return false;
-      if (!this.locked(el)) this.setValue(el, rows[0][0]);
+      if (!this.locked(el)) this.setValue(el, t.cols[el.dataset.c]?.id ? t.pasteValue(t.cols[el.dataset.c], rows[0][0]) : rows[0][0]); // ID는 접두사를 맞춰서
       return true;
     }
     // 빈 테이블(+로 막 만든 탭)에 붙이면 표 전체로 본다: 첫 줄이 컬럼 이름. 이름과 설명은 그대로 둔다

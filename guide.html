@@ -78,7 +78,7 @@
 <!-- ───────── ID 규칙 ───────── -->
 <section class="topic" id="id">
   <h2>ID 규칙</h2>
-  <p class="lead">첫 열이 ID입니다. JSON에는 정수로 나가고, 행은 늘 ID 순서입니다.</p>
+  <p class="lead">첫 열이 ID입니다. JSON에는 정수로 나가고, 행은 적은 순서 그대로 나갑니다(⇅로 ID 순서로 정렬).</p>
   <div class="row">
     <div class="sheet" inert>
       <table>
@@ -88,7 +88,7 @@
           <th><div class="col"><input class="cname" value="name"></div></th>
         </tr><tr class="htype">
           <th class="num"></th>
-          <th><div class="col"><select><option>ID</option></select><span class="ico set" style="color:var(--accent)">⚙</span><i class="mk">2</i><span class="ico sort">▼</span><i class="mk">3</i></div></th>
+          <th><div class="col"><select><option>ID</option></select><span class="ico set" style="color:var(--accent)">⚙</span><i class="mk">2</i><span class="ico sort">⇅</span><i class="mk">3</i></div></th>
           <th><div class="col"><select><option>String</option></select></div></th>
         </tr></thead>
         <tbody>
@@ -102,17 +102,17 @@
       <label style="display:flex;gap:6px;align-items:center;color:var(--dim)">접두사 <input class="prefix" value="item_" style="width:80px;background:var(--bg);border:1px solid var(--line);border-radius:3px;padding:1px 4px" inert></label>
       <label style="display:flex;gap:6px;align-items:center;color:var(--dim)"><input type="checkbox" inert> JSON에 포함</label>
       <label style="display:flex;gap:6px;align-items:center;color:var(--dim)"><input type="checkbox" inert> 다른 테이블 참조</label>
-      <label style="display:flex;gap:6px;align-items:center;color:var(--dim)"><input type="checkbox" checked inert> 첫 자리로 색 구분<i class="mk">5</i></label>
-      <div class="idopt" style="display:flex"><div class="digits" style="margin:-4px 0 0 22px"><span class="digit" style="--dc:var(--d1)">1</span><span class="digit" style="--dc:var(--d2)">2</span><span class="digit unused" style="--dc:var(--d3)">3</span><span class="digit unused" style="--dc:var(--d4)">4</span><span class="digit unused" style="--dc:var(--d5)">5</span><span class="digit unused" style="--dc:var(--d6)">6</span><span class="digit unused" style="--dc:var(--d7)">7</span><span class="digit unused" style="--dc:var(--d8)">8</span><span class="digit unused" style="--dc:var(--d9)">9</span></div></div>
+      <label style="display:flex;gap:6px;align-items:center;color:var(--dim)"><input type="checkbox" checked inert> 색 구분 <input value="1000" style="width:72px;background:var(--bg);border:1px solid var(--line);border-radius:3px;padding:1px 4px" inert>의 자리<i class="mk">5</i></label>
+      <div class="idopt" style="display:flex"><div class="digits" style="margin:-4px 0 0 22px"><span class="digit unused" style="--dc:var(--d0)">0</span><span class="digit" style="--dc:var(--d1)">1</span><span class="digit" style="--dc:var(--d2)">2</span><span class="digit unused" style="--dc:var(--d3)">3</span><span class="digit unused" style="--dc:var(--d4)">4</span><span class="digit unused" style="--dc:var(--d5)">5</span><span class="digit unused" style="--dc:var(--d6)">6</span><span class="digit unused" style="--dc:var(--d7)">7</span><span class="digit unused" style="--dc:var(--d8)">8</span><span class="digit unused" style="--dc:var(--d9)">9</span></div></div>
     </div></div>
   </div>
   <ol class="notes">
-    <li><i class="mk">1</i><span><b>ID는 정수</b> — 비었거나 숫자가 아니거나 다른 행과 겹치면 빨간 칸입니다.</span></li>
+    <li><i class="mk">1</i><span><b>ID는 정수</b> — 숫자가 아니거나 다른 행과 겹치면 빨간 칸입니다. 아직 안 적은 빈 칸은 괜찮습니다(JSON에는 <code>null</code>).</span></li>
     <li><i class="mk">+</i><span><b>번호 이어서 적기</b> — 마지막 ID에서 Enter를 누르면 새 줄에 다음 번호가 미리 채워집니다. 10씩 적었으면 10씩 이어 갑니다.<details class="more"><summary>자세히</summary><div>위 두 줄의 차이를 씁니다. 차이가 100을 넘으면 다른 구간으로 건너뛴 것으로 보고 1씩입니다. 이미 있는 번호는 건너뜁니다. 여러 줄을 한 번에 만들려면 <a href="#keys">채우기</a>를 쓰세요.</div></details></span></li>
-    <li><i class="mk">2</i><span><b>⚙ 접두사</b> — <code>item_</code>처럼 적으면 칸 앞에 이름표가 붙습니다. JSON에는 <code>1001</code>로 나갑니다.<details class="more"><summary>자세히</summary><div><b>JSON에 포함</b>을 켜면 <code>"item_1001"</code> 문자로 나갑니다. 설정이 있으면 ⚙가 파랗게 보입니다.</div></details></span></li>
-    <li><i class="mk">3</i><span><b>정렬</b> — ▼ 오름차순, ▲ 내림차순. 번호를 고치면 그 행이 제자리로 갑니다. <kbd>Tab</kbd>으로 옆 칸에 가면 화면이 그 행을 따라가고, <kbd>Enter</kbd>로 아래 줄에 가면 화면은 그대로라 이어서 고칠 수 있습니다.</span></li>
+    <li><i class="mk">2</i><span><b>⚙ 접두사</b> — <code>item_</code>처럼 적으면 칸 앞에 이름표가 붙습니다. JSON에는 <code>1001</code>로 나갑니다.<details class="more"><summary>자세히</summary><div><b>JSON에 포함</b>을 켜면 <code>"item_1001"</code> 문자로 나갑니다. 설정이 있으면 ⚙가 파랗게 보입니다.<br><b>숫자</b>(<code>12</code>)도 똑같이 칸 앞에 붙고 칸에는 <code>1001</code>만 칩니다. 다른 점은 JSON에 둘을 합친 정수 <code>121001</code>로 나가는 것입니다(참조 · 노란 칸 · 데이터 조회도 <code>121001</code>로 맞춰 봅니다).</div></details></span></li>
+    <li><i class="mk">3</i><span><b>⇅ 정렬</b> — 누르면 창이 뜨고, <b>오름차순</b> · <b>내림차순</b>을 누를 때 한 번만 정렬합니다. 번호를 고쳐도 행은 그 자리에 있어서 이어서 고치기 쉽습니다.</span></li>
     <li><i class="mk">4</i><span><b>노란 칸</b> — 다른 테이블에 같은 ID 번호가 있다는 알림입니다. 저장은 막지 않습니다.<details class="more"><summary>자세히</summary><div>접두사는 JSON에 안 나가서 <code>item_1001</code>과 <code>unit_1001</code>은 둘 다 <code>1001</code>이 됩니다. 테이블마다 맨 앞자리(<code>1xxxxxxxx</code> 아이템 · <code>2xxxxxxxx</code> 유닛)나 자릿수로 번호대를 나눠 쓰면 겹치지 않습니다. 참조로 이은 테이블끼리, 접두사를 JSON에 포함하는 테이블은 비교하지 않습니다.</div></details></span></li>
-    <li><i class="mk">5</i><span><b>⚙ 첫 자리로 색 구분</b> — ID 첫 자리(1~9)마다 색 띠를 보여 줍니다. 화면에만 보입니다.<details class="more"><summary>자세히</summary><div>1xxx 씨앗 · 8xxx 업그레이드처럼 첫 자리로 종류를 나눈 표에서 구간이 한눈에 보이고, 잘못 매긴 번호가 튑니다. 동그라미는 색과 자리의 짝입니다(표에 없는 자리는 테두리만). 테이블마다 켜고 끕니다.</div></details></span></li>
+    <li><i class="mk">5</i><span><b>⚙ 색 구분</b> — ID 칸에 보이는 번호의 <b>1 · 10 · 100 · 1000의 자리</b> 중 적은 자리 숫자마다 색 띠를 보여 줍니다. 화면에만 보입니다.<details class="more"><summary>자세히</summary><div>기본은 <code>1000</code>의 자리(1xxx 씨앗 · 8xxx 업그레이드)입니다. 숫자 접두사가 있으면 합친 번호(<code>121001</code>)로 셉니다. 동그라미는 색과 숫자의 짝입니다(표에 없는 숫자는 테두리만). 테이블마다 정합니다.</div></details></span></li>
   </ol>
   <div class="tip"><b>ID가 없는 테이블</b> — Config처럼 한 줄짜리 표는 ID 열을 지우면 됩니다.<details class="more"><summary>자세히</summary><div>다른 열의 타입을 <b>ID</b>로 바꾸면 그 열이 맨 앞으로 가서 ID가 됩니다.</div></details></div>
 </section>

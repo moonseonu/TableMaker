@@ -7,10 +7,10 @@ import {esc} from '../../common/util.js';
 export class RefImport {
   // 참조 테이블마다 여기 없는 ID (그 테이블에 적힌 글자 그대로, 같은 번호는 한 번만) → [{o, ids}]
   refMissing() {
-    const t = this.t, have = new Set(t.rows.filter(r => r[0] !== '').map(r => String(+r[0])));
+    const t = this.t, have = new Set(t.rows.filter(r => r[0] !== '').map(r => t.idKey(r[0])));
     return this.app.workbook.refTargets(t).map(o => {
       const ids = new Map();
-      for (const r of o.rows) if (r[0] !== '' && !have.has(String(+r[0])) && !ids.has(String(+r[0]))) ids.set(String(+r[0]), r[0]);
+      for (const r of o.rows) { const k = o.idKey(r[0]); if (r[0] !== '' && !have.has(k) && !ids.has(k)) ids.set(k, t.idFromKey(k, o, r[0])); }
       return {o, ids: [...ids.values()]};
     });
   }
@@ -48,7 +48,7 @@ export class RefImport {
     const {ids, by} = RefImport.union(picked);
     if (!ids.length) return;
     for (const v of ids) { const r = t.newRow(); r[0] = v; t.rows.push(r); }
-    this.render(); // ID 순서로 자리 잡고, 🔗 열이 채워지고, 저장 · 되돌리기 기록 (Ctrl+Z 한 번)
+    this.render(); // 새 줄은 맨 아래에(정렬은 ⇅로), 🔗 열이 채워지고, 저장 · 되돌리기 기록 (Ctrl+Z 한 번)
     this.app.toast(`ID ${ids.length}개를 불러왔습니다 (${by.map(([name, n]) => `${name} ${n}`).join(' · ')})`);
   }
 

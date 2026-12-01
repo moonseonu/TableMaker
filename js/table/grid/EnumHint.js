@@ -18,7 +18,7 @@ export class EnumHint {
   // 칸을 마치면(Enter·Tab·화살표·클릭) 그 값으로 채운다. 입력값은 건드리지 않고 겹쳐 보이기만 해서 한글 조합이 깨지지 않는다.
   // 지우는 키(Backspace·Delete)를 누르면 숨겨서 친 글자 그대로 둘 수 있다
   suggest(el, e) {
-    const col = el.dataset.r != null && this.t.cols[el.dataset.c], v = el.value;
+    const col = el.dataset.c != null && this.t.cols[el.dataset.c], v = el.value; // 맨 아래 빈 줄 칸도
     const m = col && col.type === 'enum' && !col.linked && el.dataset.mode !== 'select' && v && !/^delete/.test(e.inputType || '')
       && el.selectionStart === v.length && this.t.enumValues(+el.dataset.c).find(x => x.length > v.length && x.toLowerCase().startsWith(v.toLowerCase()));
     if (!m) return this.hideHint();

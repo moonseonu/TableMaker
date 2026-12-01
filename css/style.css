@@ -219,8 +219,8 @@ th.bad{box-shadow:inset 0 -2px var(--badline)}
 .opt summary.set{color:var(--accent)}
 /* ID 첫 자리 색 (IdColor.js): 이웃한 자리끼리 계열이 겹치지 않는 고정 9색. 빨강 · 노랑은 오류 · 경고 색이라 뺐다.
    ID 칸 가장자리에 얇은 띠(가로 보기는 왼쪽, 세로 보기는 위). 배경은 그대로라 오류 · 경고 칸 색이 그대로 보인다 */
-:root{--d1:#3b82f6;--d2:#f08c3a;--d3:#4caf50;--d4:#8b5cf6;--d5:#14b8a6;--d6:#ec4899;--d7:#7dd3fc;--d8:#a0703c;--d9:#9ca3af}
-#grid td[data-d="1"]{--dc:var(--d1)}#grid td[data-d="2"]{--dc:var(--d2)}#grid td[data-d="3"]{--dc:var(--d3)}#grid td[data-d="4"]{--dc:var(--d4)}#grid td[data-d="5"]{--dc:var(--d5)}#grid td[data-d="6"]{--dc:var(--d6)}#grid td[data-d="7"]{--dc:var(--d7)}#grid td[data-d="8"]{--dc:var(--d8)}#grid td[data-d="9"]{--dc:var(--d9)}
+:root{--d0:#64748b;--d1:#3b82f6;--d2:#f08c3a;--d3:#4caf50;--d4:#8b5cf6;--d5:#14b8a6;--d6:#ec4899;--d7:#7dd3fc;--d8:#a0703c;--d9:#9ca3af}
+#grid td[data-d="0"]{--dc:var(--d0)}#grid td[data-d="1"]{--dc:var(--d1)}#grid td[data-d="2"]{--dc:var(--d2)}#grid td[data-d="3"]{--dc:var(--d3)}#grid td[data-d="4"]{--dc:var(--d4)}#grid td[data-d="5"]{--dc:var(--d5)}#grid td[data-d="6"]{--dc:var(--d6)}#grid td[data-d="7"]{--dc:var(--d7)}#grid td[data-d="8"]{--dc:var(--d8)}#grid td[data-d="9"]{--dc:var(--d9)}
 #grid td[data-d]{box-shadow:inset 4px 0 var(--dc)}
 #grid.flip td[data-d]{box-shadow:inset 0 4px var(--dc)}
 .idopt .digits{display:grid;grid-template-columns:repeat(5,18px);gap:4px;margin:-2px 0 0 22px} /* 5개 · 4개 두 줄: 켜고 꺼도 설정 창 폭이 바뀌지 않게 */
@@ -228,6 +228,9 @@ th.bad{box-shadow:inset 0 -2px var(--badline)}
 .idopt .digit.unused{background:transparent;border:1.5px solid var(--dc);color:var(--dim);font-weight:400}
 .opt .pop{position:absolute;left:0;top:calc(100% + 6px);z-index:5;display:grid;gap:8px;white-space:nowrap;font-weight:400;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 12px;box-shadow:0 6px 16px var(--shadow)}
 .opt .pop.left{left:auto;right:0} /* 오른쪽 끝 열: 왼쪽으로 펼침 (GridView.placePop) */
+.sortopt .pop{gap:4px;padding:6px} /* ID 정렬 창: 오름 · 내림 버튼 두 개 */
+.sortopt .pop button{text-align:left}
+#grid.locked .sortopt{display:none}
 .opt .pop label{display:flex;gap:6px;align-items:center;color:var(--dim);cursor:pointer}
 .opt .pop .refs{display:grid;gap:4px;padding-left:22px} /* 참조할 테이블 체크 목록 */
 .opt .pop .refload{display:flex;justify-content:flex-end} /* 참조 목록 아래 ID 불러오기 (RefImport) */
@@ -286,6 +289,8 @@ body.colmove, body.colmove *{cursor:grabbing !important}
 .idbox{display:flex;align-items:center}
 .idbox .pre{color:var(--dim);padding-left:8px}
 .idbox input:not([type]){min-width:70px;padding-left:1px}
+.idopt .colorplace{width:72px;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:2px 4px}
+.idbox .pre.digits-pre{color:var(--text);font-weight:600;padding-right:4px} /* 숫자 접두사(12)는 JSON에서 번호와 합쳐지니 진하게, 번호와 살짝 띄운다 */
 td.chk{text-align:left;padding-left:8px;cursor:cell}
 td.chk:focus-within{box-shadow:inset 0 0 0 2px var(--accent)} /* 고른 Bool 칸은 다른 칸처럼 칸 전체에 테두리 */
 td.chk input:focus{box-shadow:none}

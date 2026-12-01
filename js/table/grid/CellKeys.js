@@ -59,12 +59,22 @@ export class CellKeys {
   }
 
   // 미리 채운 번호를 받아들여(Enter) 행을 만들고, 다시 빈 줄에서 그다음 번호를 채운다
-  addFromGhost(v) {
-    const r = this.t.newRow();
-    r[0] = v;
-    this.t.rows.push(r);
-    this.render();
-    this.focusGhostRow(0, v);
+  // 맨 아래 빈 줄 칸에 적은 것을 새 행으로 (다시 그리지는 않는다: 부르는 쪽이 그린다). 자동 완성이 떠 있으면 그 값으로.
+  // ID가 아닌 칸(Name 등)부터 적었으면 ID는 지금 가장 큰 번호의 다음 번호로 채운다 (ID가 하나도 없으면 비워 둠)
+  commitGhost(el) {
+    const t = this.t, c = +el.dataset.c, row = t.newRow();
+    if (this.hintFor && this.hintFor.el === el) { el.value = this.hintFor.value; this.hideHint(); }
+    row[c] = el.value;
+    if (t.hasId && !t.cols[c].id) { const max = t.maxId() || ''; row[0] = t.nextId(max, t.stepBefore(max)) || ''; }
+    el.dataset.typed = '';
+    t.rows.push(row);
+    return row;
+  }
+
+  // 빈 줄 칸을 키로 떠날 때 행으로 만들까: 적은 것이 있거나, ID 칸에 미리 채운 다음 번호를 Enter · Tab으로 받을 때
+  ghostTyped(el, k) {
+    return el.hasAttribute('data-ghostrow') && el.type !== 'checkbox' && el.value !== ''
+      && (el.dataset.typed === '1' || (this.t.cols[el.dataset.c]?.id && (k === 'Enter' || k === 'Tab')));
   }
 
   // 빈 줄·빈 열에 치기 시작해서 새로 생긴 칸으로 옮겨 갈 때: 이어서 타이핑하도록 입력 상태로, 커서는 끝에
@@ -74,28 +84,16 @@ export class CellKeys {
     el.setSelectionRange(el.value.length, el.value.length);
   }
 
-  // ID 칸을 떠나면 그 행을 제자리로 옮기고(새 열 타입이 정해질 때도 다시 그린다), 커서는 옮겨 간 칸에 그대로 둔다.
-  // 데이터 칸은 행이 자리를 옮기니 행 자체로 다시 찾고, 머리줄·빈 줄·빈 열은 화면 위치(pos)로 찾는다
-  // edited: ID를 고친 행. 정렬로 그 행이 다른 자리로 옮겨 갔을 때, 커서가 그 행에 남아 있으면(Tab · ←→로 옆 칸) 그 행이 화면 가운데 오게 따라간다.
-  // 커서가 다른 행으로 넘어갔으면(Enter · ↑↓ · 다른 줄 클릭) 넘어간 커서 기준으로 화면을 그대로 둔다(ID를 차례로 고칠 때 Enter만 이어 치게)
-  // 그 밖에는 스크롤을 건드리지 않는다(다시 그려도 보던 자리 그대로, render)
-  resortKeepFocus(edited) {
+  // 칸을 떠난 뒤 다시 그려야 할 때(새 열 타입이 정해짐 · 빈 줄이 행이 됨 · 참조 열 다시 채움): 커서는 옮겨 간 칸에 그대로 둔다.
+  // 데이터 칸은 행 자체로 다시 찾고, 머리줄·빈 줄·빈 열은 화면 위치(pos)로 찾는다. 스크롤은 건드리지 않는다(render)
+  resortKeepFocus() {
     setTimeout(() => {
-      const a = document.activeElement, t = this.t, was = edited ? t.rows.indexOf(edited) : -1;
+      const a = document.activeElement, t = this.t;
       const p = this.el.contains(a) && this.pos(a);
       const row = p && a.dataset.r != null ? t.rows[+a.dataset.r] : null;
       const filled = p && a.hasAttribute('data-ghostrow') && a.value; // 빈 줄에 미리 채운 다음 번호는 지키기
       this.render();
-      const now = edited ? t.rows.indexOf(edited) : -1, moved = now >= 0 && now !== was && row === edited;
-      if (moved) this.centerRow(now);
       const ri = row ? t.rows.indexOf(row) : p && p.r;
-      // 가운데로 옮겨서 커서 칸이 화면 밖이면, 그 칸을 찾느라 스크롤을 되돌리지 않고 커서만 맡겨 둔다(키를 누르면 돌아온다, VirtualRows)
-      if (moved && !this.el.querySelector(`input[data-r="${ri}"][data-c="${p.c}"]`)) {
-        this.cursor = {r: ri, c: p.c, mode: 'select'};
-        this.el.tabIndex = -1;
-        this.el.focus({preventScroll: true});
-        return;
-      }
       const el = p && this.at(ri, p.c);
       if (!el) return;
       el.focus({preventScroll: true});
@@ -151,7 +149,7 @@ export class CellKeys {
       }
       return;
     }
-    const p = this.pos(el);
+    let p = this.pos(el);
     if (!p) return;
     let dir, tabEnter = false;
     if (k === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey) {
@@ -166,22 +164,18 @@ export class CellKeys {
     const startCol = tabEnter && this.tabStart < t.cols.length ? this.tabStart : 0; // 그 사이 열이 지워졌으면 맨 앞
     if (k !== 'Tab') this.tabStart = null;
     e.preventDefault();
+    // 빈 줄 칸을 떠나면 적은 것을 행으로 만들고, 그 행에서부터 움직인다
+    // (Enter면 다시 그 아래 빈 줄로 · ID 칸이면 다음 번호를 미리 채워서, Tab이면 그 행의 오른쪽 칸으로 이어서 채우게)
+    if (p.r === t.rows.length && this.ghostTyped(el, k)) {
+      const row = this.commitGhost(el);
+      this.render();
+      p = {r: t.rows.indexOf(row), c: p.c};
+    }
     const n = t.rows.length, m = t.cols.length;
     if (t.flip) return this.moveFlipped(el, p, dir);
-    if (p.r === n && dir === 'down' && k === 'Enter' && t.cols[p.c] && t.cols[p.c].id && el.value) return this.addFromGhost(el.value);
-    // 새 줄 ID 칸에 미리 채운 번호에서 Tab: 그 번호로 줄을 만들고 그 줄의 오른쪽 칸으로 (이어서 Name · Price를 채우게)
-    if (p.r === n && dir === 'right' && k === 'Tab' && t.cols[p.c] && t.cols[p.c].id && el.value) {
-      const row = t.newRow();
-      row[0] = el.value;
-      t.rows.push(row);
-      this.render();
-      const next = this.at(t.rows.indexOf(row), p.c + 1);
-      if (next) this.focusEl(next);
-      return;
-    }
     const [dr, dc] = {up: [-1, 0], down: [1, 0], left: [0, -1], right: [0, 1]}[dir];
     const r = p.r + dr, c = tabEnter ? startCol : p.c + dc;
-    if (r === n && dr > 0 && c < m) return this.focusGhostRow(c, p.r >= 0 ? (tabEnter ? t.rows[p.r]?.[c] ?? '' : el.value) : ''); // 줄을 마치고 새 줄로: 다음 번호 미리 채우기
+    if (r === n && dr > 0 && c < m) return this.focusGhostRow(c, p.r >= 0 ? t.rows[p.r]?.[c] ?? '' : ''); // 줄을 마치고 새 줄로: 다음 번호 미리 채우기 (그 행의 전체 번호로)
     const next = this.at(r, c);
     if (next) this.focusEl(next);
   }

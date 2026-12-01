@@ -66,7 +66,7 @@ export class Workbook {
   // 참조 대상들의 ID를 모두 모은 목록 (참조하지 않으면 null)
   refIds(t) {
     const targets = this.refTargets(t);
-    return targets.length ? new Set(targets.flatMap(o => o.rows.filter(r => r[0] !== '').map(r => String(+r[0])))) : null;
+    return targets.length ? new Set(targets.flatMap(o => o.rows.filter(r => r[0] !== '').map(r => o.idKey(r[0])))) : null;
   }
 
   // 참조 대상에도 있는 이름의 열(대소문자 무시, linkable)은 기본으로 같은 ID 행의 값으로 채우고 잠근다(linked).
@@ -76,7 +76,7 @@ export class Workbook {
   // 원래 빈칸이던 칸은 가져온 값이 그대로 남는다. 값을 복사해 두므로 toData·저장은 그대로 동작한다.
   // 다시 그릴 때와 내보내기 직전에 부른다
   syncRef(t) {
-    const targets = this.refTargets(t).map(o => ({o, byId: new Map(o.rows.filter(r => r[0] !== '').map(r => [String(+r[0]), r]))}));
+    const targets = this.refTargets(t).map(o => ({o, byId: new Map(o.rows.filter(r => r[0] !== '').map(r => [o.idKey(r[0]), r]))}));
     const was = t.cols.map(c => !!c.linked);
     t.cols.forEach(c => { c.linked = false; c.linkable = false; });
     t.cols.forEach((c, i) => {
@@ -91,7 +91,7 @@ export class Workbook {
       c.linked = true;
       c.type = srcs[0].o.cols[srcs[0].ti].type;
       t.rows.forEach(r => {
-        const id = String(+r[0]), hit = r[0] !== '' && srcs.find(x => x.byId.has(id));
+        const id = t.idKey(r[0]), hit = r[0] !== '' && srcs.find(x => x.byId.has(id));
         r[i] = hit ? hit.byId.get(id)[hit.ti] : c.type === 'bool' ? 'false' : '';
       });
     });
@@ -170,8 +170,8 @@ export class Workbook {
 
   // cands 중 이 테이블의 ID를 가장 많이 가진 것부터, 아직 못 찾은 ID가 있는 것만 고른다. left = 끝내 못 찾은 ID
   pickRefs(table, cands) {
-    const left = new Set(table.rows.map(r => r[0]).filter(v => /^\d+$/.test(v)).map(v => String(+v))), picked = [];
-    const sets = cands.filter(o => o !== table && o.hasId).map(o => ({o, ids: new Set(o.rows.map(r => String(+r[0])))}));
+    const left = new Set(table.rows.map(r => r[0]).filter(v => /^\d+$/.test(v)).map(v => table.idKey(v))), picked = [];
+    const sets = cands.filter(o => o !== table && o.hasId).map(o => ({o, ids: new Set(o.rows.map(r => o.idKey(r[0])))}));
     for (;;) {
       const gain = x => [...left].filter(id => x.ids.has(id)).length;
       const best = sets.filter(x => !picked.includes(x.o.name)).reduce((b, x) => !b || gain(x) > gain(b) ? x : b, null);
@@ -206,7 +206,7 @@ export class Workbook {
     for (const t of this.tables) {
       if (group.has(t) || !t.hasId || t.prefixInJson) continue;
       for (const r of t.rows) {
-        const id = /^\d+$/.test(r[0]) && String(+r[0]);
+        const id = /^\d+$/.test(r[0]) && t.idKey(r[0]);
         if (id && !m.has(id)) m.set(id, t.name);
       }
     }

@@ -21,11 +21,11 @@ export class Table {
   // flip: 행/열 바꿔 보기 (화면만, 데이터는 그대로)
   // quiet: 사용자가 우클릭으로 경고를 숨긴 ID들 (일부러 그렇게 둔 행). JSON에는 영향 없다
   // flip · quiet는 테이블 설명서(.md)엔 안 적고, 프로젝트 전체 zip의 설정 메모(_TableMaker.md, ProjectNote)로 왕복한다
-  // digitColor: ID 첫 자리로 색 구분 (화면만, IdColor)
+  // digitColor: ID 색 구분 (화면만, IdColor), colorPlace: 몇의 자리 숫자로 칠할지 (1 · 10 · 100…, 사용자가 적는다, 기본 1000)
   // locked: 잠금 (탭 ⚙ → 잠금). 칸 · 컬럼 · 이름을 고치지 못하게 막는다 (GridView · TabsView). 이 브라우저에만 저장
   // fmt: 불러온 JSON 파일의 글자 모양 (JsonFormat, 저장 · 커밋할 때 그 모양 그대로). 여기서 만든 표는 null(기본 모양)
-  constructor({name = 'table', prefix = '', prefixOut = false, cols = [], rows = [], desc = '', sort = null, ref = '', refs = ref ? [ref] : [], flip = false, quiet = [], fmt = null, digitColor = true, locked = false} = {}) {
-    Object.assign(this, {name, prefix, prefixOut, cols, rows, desc, sort, refs, flip, quiet, fmt, digitColor, locked});
+  constructor({name = 'table', prefix = '', prefixOut = false, cols = [], rows = [], desc = '', ref = '', refs = ref ? [ref] : [], flip = false, quiet = [], fmt = null, digitColor = true, colorPlace = 1000, locked = false} = {}) {
+    Object.assign(this, {name, prefix, prefixOut, cols, rows, desc, refs, flip, quiet, fmt, digitColor, colorPlace, locked});
   }
 
   static sample() {
@@ -53,7 +53,19 @@ export class Table {
 
   // ID는 기본이 정수이고 접두사(item_ 등)는 작성할 때 보라고 화면에만 붙인다.
   // 'JSON에 포함'(prefixOut)을 켠 테이블만 "item_1001" 문자로 나간다
-  get prefixInJson() { return !!(this.prefixOut && this.prefix); }
+  get prefixInJson() { return !!(this.prefixOut && this.prefix && !this.numPrefix); }
+
+  // 숫자 접두사(12): 글자 접두사처럼 칸 앞에 붙여 보이기만 하고 칸에는 뒤 번호(1001)만 적는다. 다른 점은 JSON에 둘을 합친 정수(121001)로 나가는 것
+  get numPrefix() { return /^\d+$/.test(this.prefix) ? this.prefix : ''; }
+
+  // 다른 테이블과 맞춰 볼 번호 = JSON에 나가는 번호 (12 + 1001 → '121001', 앞의 0은 뺀다). 빈 칸은 ''
+  idKey(v) { return v === '' ? '' : String(+(this.numPrefix + v)); }
+
+  // 다른 테이블(o)의 번호를 이 테이블 칸에 적을 값으로: 접두사가 같으면 적힌 그대로, 아니면 이 테이블의 숫자 접두사를 뗀 번호
+  idFromKey(k, o, raw) { return o.numPrefix === this.numPrefix ? raw : this.numPrefix && k.startsWith(this.numPrefix) ? k.slice(this.numPrefix.length) : k; }
+
+  // 조회 화면 등에서 합친 번호 앞에 붙일 글자 접두사 (숫자 접두사는 이미 번호에 들어 있다)
+  get textPrefix() { return this.numPrefix ? '' : this.prefix; }
 
   newRow() { return this.cols.map(c => c.type === 'bool' ? 'false' : ''); }
 
@@ -114,7 +126,7 @@ export class Table {
     return 'string';
   }
 
-  idOut(v) { return this.prefixInJson ? this.prefix + v : v === '' ? null : parseInt(v, 10); }
+  idOut(v) { return this.prefixInJson ? this.prefix + v : v === '' ? null : parseInt(this.numPrefix + v, 10); }
 
   // 글자 컬럼의 빈 칸은 "". 단 불러온 JSON에서 빈 값이 null이던 컬럼(col.nul)은 null 그대로
   toData() {
@@ -171,41 +183,30 @@ export class Table {
     const v = this.rows[r][c], col = this.cols[c];
     if (col.linked) return {}; // 참조 대상에서 가져온 값
     if (col.id) {
-      if (!/^\d+$/.test(v) || ctx.dupIds.has(v)) return {bad: 'ID 번호가 비었거나, 숫자가 아니거나, 다른 행과 겹칩니다'};
+      if (v === '') return {}; // 아직 안 적은 ID · 지운 ID는 오류로 두지 않는다 (JSON에는 null로 나간다)
+      if (!/^\d+$/.test(v) || ctx.dupIds.has(v)) return {bad: 'ID 번호가 숫자가 아니거나, 다른 행과 겹칩니다'};
       // 참조 대상에 없는 ID는 경고만: 오타일 수도 있지만, 이 테이블에만 일부러 둔 행(Object의 Player 등)도 흔하다
-      const other = ctx.otherIds.get(String(+v));
-      const warn = ctx.refIds && !ctx.refIds.has(String(+v)) ? `${this.refs.join(' · ')}에 ${+v}이(가) 없습니다 (이 테이블에만 있는 행이면 괜찮습니다)`
-        : other ? `${other} 테이블에도 ${+v}이(가) 있습니다 (접두사는 JSON에 안 나가서 같은 번호가 됩니다)` : '';
+      const k = this.idKey(v), other = ctx.otherIds.get(k);
+      const warn = ctx.refIds && !ctx.refIds.has(k) ? `${this.refs.join(' · ')}에 ${k}이(가) 없습니다 (이 테이블에만 있는 행이면 괜찮습니다)`
+        : other ? `${other} 테이블에도 ${k}이(가) 있습니다${this.prefix && !this.numPrefix ? " (접두사는 JSON에 안 나가서 같은 번호가 됩니다)" : ""}` : '';
       // 우클릭으로 숨긴 경고는 칠하지 않는다(hushed: 다시 보기 메뉴와 툴팁용)
-      return !warn ? {} : this.quiet.includes(String(+v)) ? {hushed: warn} : {warn};
+      return !warn ? {} : this.quiet.includes(k) ? {hushed: warn} : {warn};
     }
     return Table.valid(v, col.type) ? {} : {bad: Table.TYPES[col.type] + ' 값이 아닙니다'};
   }
 
   // ---------- 정렬 ----------
 
-  // 정렬은 ID 열만 (오름·내림). 다시 그릴 때마다 ID 순서를 유지한다.
-  // 예전에 다른 열로 정렬해 저장된 값은 무시하고 ID 오름차순으로 본다
-  sortOf() {
-    const s = this.sort;
-    return s && this.cols[s.c] && this.cols[s.c].id ? s : {c: this.hasId ? 0 : -1, dir: 1};
-  }
-
-  autoSort() {
-    const {c, dir} = this.sortOf();
-    if (!(this.cols[c] && this.cols[c].id)) return;
-    // 비었거나 숫자가 아니거나 겹치는 ID(빨간 행)는 정렬에서 빼고 제자리에 둔다
+  // 정렬은 ID 열만, 정렬 창에서 오름 · 내림을 누를 때 한 번만(dir 1 · -1). 행 순서는 그대로 저장되고 JSON도 그 순서로 나간다.
+  // (예전엔 다시 그릴 때마다 자동 정렬해서, ID를 고치면 행이 옮겨 가고 화면이 따라가 불편했다)
+  // 비었거나 숫자가 아니거나 겹치는 ID(빨간 행)는 정렬에서 빼고 제자리에 둔다
+  sortRows(dir) {
+    if (!this.hasId) return;
     const d = dups(this.rows.map(r => r[0]));
     const slots = [], rows = [];
     this.rows.forEach((r, i) => { if (/^\d+$/.test(r[0]) && !d.has(r[0])) { slots.push(i); rows.push(r); } });
     rows.sort((a, b) => (a[0] - b[0]) * dir);
     slots.forEach((s, k) => this.rows[s] = rows[k]);
-  }
-
-  // ID 열의 오름·내림을 뒤집는다. 실제 정렬은 autoSort가 한다
-  sortBy(c) {
-    const cur = this.sortOf();
-    this.sort = {c, dir: cur.c === c ? -cur.dir : 1};
   }
 
   // ---------- 구조 바꾸기 ----------
@@ -221,7 +222,6 @@ export class Table {
   deleteCol(c) {
     this.cols.splice(c, 1);
     this.rows.forEach(r => r.splice(c, 1));
-    this.sort = null;
   }
 
   // 열 순서 바꾸기 (JSON 키 순서도 바뀐다). ID 열은 맨 앞 고정이라 부르는 쪽(GridView)이 0번으로는 옮기지 않는다
@@ -248,9 +248,9 @@ export class Table {
   // ID 해제: JSON에 나가던 값 그대로 일반 열이 된다 (번호 → 정수, 접두사 포함이었으면 "item_1001" → 문자)
   unId(c) {
     const out = this.prefixInJson;
-    if (out) this.rows.forEach(r => { if (r[c] !== '') r[c] = this.prefix + r[c]; });
+    if (out || this.numPrefix) this.rows.forEach(r => { if (r[c] !== '') r[c] = this.prefix + r[c]; }); // 숫자 접두사도 JSON 번호(121001) 그대로
     Object.assign(this.cols[c], {id: false, type: out ? 'string' : 'int'});
-    Object.assign(this, {prefix: '', prefixOut: false, sort: null});
+    Object.assign(this, {prefix: '', prefixOut: false});
   }
 
   // ID 지정: 테이블당 하나이고 맨 앞으로 옮긴다. 값에 공통 접두사가 있으면 접두사와 번호로 나눈다
@@ -266,12 +266,11 @@ export class Table {
     Object.assign(this.cols[c], {id: true, type: 'string'});
     this.cols.unshift(this.cols.splice(c, 1)[0]);
     this.rows.forEach(r => r.unshift(r.splice(c, 1)[0]));
-    this.sort = null;
   }
 
   // 다른 테이블의 열·행으로 통째로 바꾼다 (이름과 설명은 그대로)
   replaceWith(o) {
-    Object.assign(this, {cols: o.cols, rows: o.rows, prefix: o.prefix, prefixOut: o.prefixOut, sort: null});
+    Object.assign(this, {cols: o.cols, rows: o.rows, prefix: o.prefix, prefixOut: o.prefixOut});
   }
 
   // ---------- 붙여넣기 ----------
@@ -289,7 +288,7 @@ export class Table {
 
   pasteValue(c, v) {
     v = v.trim();
-    if (c.id) return this.prefix && v.startsWith(this.prefix) ? v.slice(this.prefix.length) : v;
+    if (c.id) return this.prefix && !this.numPrefix && v.startsWith(this.prefix) ? v.slice(this.prefix.length) : v;
     if (c.type === 'bool') { // 엑셀의 TRUE/FALSE, 1/0 등은 알아보고, 모르는 값은 그대로 둔다(빨간 칸)
       const b = v.toLowerCase();
       return ['true', '1', 'yes', 'y', 'o'].includes(b) ? 'true' : ['false', '0', 'no', 'n', 'x', ''].includes(b) ? 'false' : v;
