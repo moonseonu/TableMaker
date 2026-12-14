@@ -1,8 +1,8 @@
 import {esc} from '../../common/util.js';
 import {KeySource} from '../../data/KeySource.js';
 
-// Key 열(번역 키 등): ⚙에서 원본 테이블 · 구분 문자 · 합칠 열을 고르면 앞부분(10001011.CornSeed.)을 만들고,
-// 칸에는 그 앞부분을 이름표로 붙여 뒷부분(Text_En)만 적게 한다. "키 만들기"는 원본에는 있는데 여기에는 없는 앞부분을 새 줄로 넣는다.
+// Key 열(번역 키 등): ⚙에서 원본 테이블 · 구분 문자 · 합칠 열을 고르면 앞부분(10001011.CornSeed)을 만들고,
+// 칸에는 그 앞부분을 이름표로 붙여 뒷부분(Text_En)만 적게 한다(저장은 앞부분 + 구분 문자 + 뒷부분). "키 만들기"는 원본에는 있는데 여기에는 없는 앞부분을 새 줄로 넣는다.
 // 원본은 Key 열 하나에 테이블 하나 (여러 테이블의 키를 한 표에 모으는 건 나중에 표 합치기로)
 // GridView에 섞여 들어가는 역할 묶음이라 메서드 안의 this는 GridView다 (js/table/GridView.js의 mixin)
 export class KeyMaker {
@@ -25,13 +25,13 @@ export class KeyMaker {
   keyCellHtml(ci, v, attr) {
     const b = v && this.keyBaseOf(ci, v);
     if (!b) return `<td><input ${attr} data-c="${ci}" value="${esc(v)}"></td>`;
-    return `<td><div class="idbox keybox"><span class="pre" title="${esc(v)}">${esc(b)}</span><input ${attr} data-c="${ci}" data-kb="${esc(b)}" value="${esc(v.slice(b.length))}" title="${esc(v)}"></div></td>`;
+    return `<td><div class="idbox keybox"><span class="pre" title="${esc(v)}">${esc(b)}</span><input ${attr} data-c="${ci}" data-kb="${esc(b)}" value="${esc(KeySource.rest(v, b, this.t.cols[ci].keySrc.sep))}" title="${esc(v)}"></div></td>`;
   }
 
   // 칸에 적은 뒷부분 → 저장할 값 (앞부분까지 통째로 붙여 넣었으면 그대로)
   keyJoin(el) {
-    const b = el.dataset.kb;
-    return el.value.startsWith(b) ? el.value : b + el.value;
+    const b = el.dataset.kb, v = el.value;
+    return v === b || v.startsWith(b + this.t.cols[el.dataset.c].keySrc.sep) ? v : KeySource.join(b, this.t.cols[el.dataset.c].keySrc.sep, v);
   }
 
   // 원본에는 있는데 이 열에 아직 없는 앞부분
@@ -51,7 +51,7 @@ export class KeyMaker {
       h += `<label>구분 문자 <input class="keysep" data-c="${ci}" value="${esc(s.sep ?? '.')}" maxlength="3"></label>` +
         '<div class="keycols">' + o.cols.map(x => `<label><input type="checkbox" class="keycol" data-c="${ci}" value="${esc(x.name)}"${s.cols?.includes(x.name) ? ' checked' : ''}> ${esc(x.name)}</label>`).join('') + '</div>';
       const list = this.keyBases(ci).list, n = this.t.locked ? 0 : this.keyMissing(ci).length;
-      if (list.length) h += `<div class="keyprev" title="원본 첫 줄로 만든 앞부분. 칸에는 이 뒤에 붙일 글자(Text_En 등)만 적습니다">${esc(list[0])}</div>`;
+      if (list.length) h += `<div class="keyprev" title="원본 첫 줄로 만든 앞부분. 칸에는 구분 문자 뒤에 붙일 글자(Text_En 등)만 적습니다">${esc(list[0])}<span class="dim">${esc(s.sep ?? '.')}…</span></div>`;
       if (n) h += `<div class="refload"><button type="button" class="primary" data-keymake="${ci}">키 만들기 (${n})</button></div>`;
     }
     return h + '</div></details>';
