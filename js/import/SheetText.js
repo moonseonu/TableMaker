@@ -6,7 +6,7 @@ const TYPE_WORDS = {
   int: 'int', integer: 'int', long: 'int', short: 'int', byte: 'int', uint: 'int', ulong: 'int',
   float: 'float', double: 'float', decimal: 'float', number: 'float',
   string: 'string', str: 'string', text: 'string', char: 'string',
-  bool: 'bool', boolean: 'bool', enum: 'enum', id: 'id',
+  bool: 'bool', boolean: 'bool', enum: 'enum', key: 'key', id: 'id',
 };
 
 // 바깥에서 들어오는 표 글자를 읽는다: CSV 파일(쉼표), 엑셀·구글 시트에서 복사한 표(탭)
@@ -38,7 +38,7 @@ export class SheetText {
     const [head, ...body] = rows.filter(r => r.some(v => v !== ''));
     if (!head) throw new Error('빈 표입니다');
     const keys = head.map(h => h.trim());
-    const val = (v, k) => v === '' ? null : types[k] === 'string' || types[k] === 'enum' ? v
+    const val = (v, k) => v === '' ? null : types[k] === 'string' || types[k] === 'enum' || types[k] === 'key' ? v
       : (v = unComma(v)) === '' ? null : /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : /^(true|false)$/i.test(v) ? v.toLowerCase() === 'true' : v;
     return body.map(r => Object.fromEntries(keys.map((k, i) => [k, val(r[i] ?? '', k)])));
   }

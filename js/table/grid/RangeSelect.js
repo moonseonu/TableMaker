@@ -245,7 +245,7 @@ export class RangeSelect {
   clearRange() {
     const g = this.range(), t = this.t, keep = this.sel;
     if (t.locked) return; // 잠근 테이블
-    for (let r = g.top; r <= g.bottom; r++) for (let c = g.left; c <= g.right; c++) if (!t.cols[c].linked) t.rows[r][c] = '';
+    for (let r = g.top; r <= g.bottom; r++) for (let c = g.left; c <= g.right; c++) if (!t.cols[c].linked) t.rows[r][c] = t.cols[c].type === 'key' ? this.keyBaseOf(c, t.rows[r][c]) : ''; // Key는 앞부분을 남긴다
     this.render();
     this.focusCell(this.anchor.r, this.anchor.c);
     this.sel = keep;

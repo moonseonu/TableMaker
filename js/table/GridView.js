@@ -15,6 +15,7 @@ import {ColumnTranslate} from './grid/ColumnTranslate.js';
 import {TouchScroll} from './TouchScroll.js';
 import {RefImport} from './grid/RefImport.js';
 import {FillSeries} from './grid/FillSeries.js';
+import {KeyMaker} from './grid/KeyMaker.js';
 
 // 테이블 작성 영역: 표 그리기, 칸 입력·검사 표시, 정렬, 맨 오른쪽 빈 열과 맨 아래 빈 행, 칸에 붙여넣기
 // 역할이 많아 js/table/grid/ 의 역할 묶음(범위 선택, 열 옮기기, 칸 상태·키, HTML, 보이는 행, Enum, 경고 메뉴, 붙여넣기, 열 너비, 고른 칸의 행·열 표시)으로 나누고 여기서 합친다
@@ -28,7 +29,7 @@ export class GridView {
     window.addEventListener('resize', () => { this.padRight(); this.onScroll(); });
     for (const ev of ['input', 'change', 'compositionend']) el.addEventListener(ev, e => this.onEdit(e));
     el.addEventListener('focusout', e => this.onFocusOut(e));
-    el.addEventListener('toggle', e => { this.onToggle(e); this.onTranslateToggle(e); this.onRefToggle(e); this.placePop(e.target); }, true); // toggle은 버블링이 안 돼서 capture로
+    el.addEventListener('toggle', e => { this.onToggle(e); this.onTranslateToggle(e); this.onRefToggle(e); this.onKeyToggle(e); this.placePop(e.target); }, true); // toggle은 버블링이 안 돼서 capture로
     el.addEventListener('focusin', e => this.onFocusIn(e));
     el.addEventListener('dblclick', e => this.onDblClick(e));
     el.addEventListener('click', e => this.onClick(e));
@@ -60,6 +61,7 @@ export class GridView {
     if (this.lastT) (this.scrolls ||= new WeakMap()).set(this.lastT, {top: box.scrollTop, left: box.scrollLeft});
     const pos = this.lastT === t ? {top: box.scrollTop, left: box.scrollLeft} : this.scrolls?.get(t) || {top: 0, left: 0};
     this.lastT = t;
+    this.keyMemo = null; // Key 열 앞부분은 다시 만든다 (KeyMaker)
     this.hideHint();
     // 포커스된 칸이 지워질 때 크롬이 change를 늦게 보내는데, 그땐 정렬로 행 번호가 바뀐 뒤다. 먼저 내보낸다
     this.rendering = true;
@@ -184,6 +186,7 @@ export class GridView {
       return;
     }
     if (el.classList.contains('pout')) { t.prefixOut = el.checked; this.update(); return; }
+    if (this.onKeyOpt(el, e)) return; // Key ⚙ (KeyMaker)
     if (el.classList.contains('digitcolor') || el.classList.contains('colorplace')) { // ID ⚙: 색 구분 켜기 · 끄기, 몇의 자리로 (IdColor)
       if (e.type !== 'change') return;
       if (el.classList.contains('colorplace')) { if (/^10*$/.test(el.value.trim()) && el.value.trim().length <= 10) t.colorPlace = +el.value.trim(); } // 1 · 10 · 100…이 아니면 그대로 (다시 그리면 원래 값)
@@ -202,8 +205,10 @@ export class GridView {
       return;
     }
     if (el.classList.contains('prefix')) {
+      const num = v => /^\d+$/.test(v), was = num(t.prefix);
       t.prefix = el.value.trim();
-      // 다 적고 나면(change) 다시 그린다: 숫자 접두사면 칸에 그 뒤 번호만 보이게 (적는 동안은 이름표만 바꿔서 커서가 안 튄다)
+      if (was !== num(t.prefix)) { t.prefixOut = num(t.prefix); this.el.querySelector('.pout').checked = t.prefixOut; } // 숫자 접두사로 바꾸면 JSON에 포함을 켜고, 글자로 바꾸면 끈다
+      // 다 적고 나면(change) 다시 그린다 (적는 동안은 이름표만 바꿔서 커서가 안 튄다)
       if (e.type === 'change') { this.render(); this.el.querySelector('.idopt').open = true; return; }
       this.el.querySelectorAll('.pre').forEach(p => p.textContent = t.prefix);
       this.el.querySelector('.idopt summary').classList.toggle('set', !!(t.prefix || t.refs.length));
@@ -223,7 +228,7 @@ export class GridView {
       return;
     }
     if (el.dataset.r == null) return;
-    t.rows[+el.dataset.r][c] = el.type === 'checkbox' ? String(el.checked) : el.value;
+    t.rows[+el.dataset.r][c] = el.type === 'checkbox' ? String(el.checked) : el.dataset.kb != null ? this.keyJoin(el) : el.value; // Key 칸은 앞부분 + 적은 뒷부분
     // 한 칸에 이어서 친 글자는 되돌리기 한 번에 묶는다
     if (el.type !== 'checkbox') this.app.group = `cell:${this.app.workbook.cur}:${el.dataset.r}:${c}`;
     this.update();
@@ -279,6 +284,7 @@ export class GridView {
     else if (b.dataset.link) { const c = t.cols[+b.dataset.link]; c.unlink = !c.unlink; this.render(); }
     else if (b.dataset.sort) { b.closest('details').open = false; t.sortRows(+b.dataset.sort); this.render(); } // ID 정렬 창의 오름 · 내림: 누를 때 한 번만
     else if (b.hasAttribute('data-refload')) this.importRefIds(); // ID ⚙ → ID 불러오기 (RefImport)
+    else if (b.dataset.keymake) this.makeKeys(+b.dataset.keymake); // Key ⚙ → 키 만들기 (KeyMaker)
     else if (b.dataset.delcol) {
       const c = t.cols[+b.dataset.delcol], i = +b.dataset.delcol, filled = t.rows.filter(r => r[i] !== '').length;
       ask(`'${c.name || '(이름 없음)'}' 열을 삭제할까요?`, `값이 있는 칸 ${filled}개 · 지운 뒤에도 Ctrl+Z로 되돌릴 수 있습니다`, '삭제').then(ok => {
@@ -290,4 +296,4 @@ export class GridView {
   }
 }
 
-mixin(GridView, RangeSelect, ColumnMove, CellKeys, GridHtml, VirtualRows, EnumHint, WarnMenu, GridPaste, ColumnWidth, CrossHair, IdColor, ColumnTranslate, RefImport, FillSeries);
+mixin(GridView, RangeSelect, ColumnMove, CellKeys, GridHtml, VirtualRows, EnumHint, WarnMenu, GridPaste, ColumnWidth, CrossHair, IdColor, ColumnTranslate, RefImport, FillSeries, KeyMaker);

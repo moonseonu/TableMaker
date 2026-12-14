@@ -290,6 +290,11 @@ body.colmove, body.colmove *{cursor:grabbing !important}
 .idbox .pre{color:var(--dim);padding-left:8px}
 .idbox input:not([type]){min-width:70px;padding-left:1px}
 .idopt .colorplace{width:72px;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:2px 4px}
+.keybox .pre{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex-shrink:1;padding-right:0} /* Key 앞부분: 칸보다 길면 잘라 보이고 마우스를 올리면 전체 */
+.keybox input:not([type]){flex:1 0 70px}
+.keyopt .keysep{width:40px;text-align:center;font-weight:600;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:2px 4px}
+.keyopt .keycols{display:grid;gap:4px;max-height:200px;overflow-y:auto;padding:2px 4px 2px 22px} /* 합칠 열: 세로로, 많으면 이 목록만 스크롤 */
+.keyopt .keyprev{font-family:ui-monospace,Consolas,monospace;font-size:12px;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:3px 6px;max-width:240px;overflow:hidden;text-overflow:ellipsis}
 .idbox .pre.digits-pre{color:var(--text);font-weight:600;padding-right:4px} /* 숫자 접두사(12)는 JSON에서 번호와 합쳐지니 진하게, 번호와 살짝 띄운다 */
 td.chk{text-align:left;padding-left:8px;cursor:cell}
 td.chk:focus-within{box-shadow:inset 0 0 0 2px var(--accent)} /* 고른 Bool 칸은 다른 칸처럼 칸 전체에 테두리 */

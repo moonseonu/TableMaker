@@ -8,7 +8,7 @@ import {CommitDialog} from './CommitDialog.js';
 
 const enc = p => p.split('/').map(encodeURIComponent).join('/');
 const extOf = n => n.slice(n.lastIndexOf('.')); // 이름을 바꾼 탭 짝 찾기: 같은 종류 파일끼리만
-const TYPE = {string: 'String', enum: 'String', int: 'Int', float: 'Float', bool: 'Bool'}; // 표의 타입 → JSON 값 타입 (커밋 메시지의 타입 변경)
+const TYPE = {string: 'String', enum: 'String', key: 'String', int: 'Int', float: 'Float', bool: 'Bool'}; // 표의 타입 → JSON 값 타입 (커밋 메시지의 타입 변경)
 // 글자 → base64 (Contents API는 파일 내용을 base64로 받는다). 한글이 있어 UTF-8 바이트로, 큰 파일도 되게 나눠서
 const base64 = text => {
   const b = new TextEncoder().encode(text);

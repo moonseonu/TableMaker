@@ -4,7 +4,7 @@ import {dups, unComma} from '../common/util.js';
 // ID 열은 있으면 항상 첫 열(cols[0].id)이고, 그 칸에는 번호만 들어간다. 그래서 rows[r][0]을 ID로 쓰는 곳은
 // hasId를 먼저 본다. Config처럼 ID가 없는 테이블도 있다. 칸 값은 모두 문자열로 들고 있다가 toData에서 타입대로 바꾼다
 export class Table {
-  static TYPES = {string: 'String', int: 'Int', float: 'Float', bool: 'Bool', enum: 'Enum'};
+  static TYPES = {string: 'String', int: 'Int', float: 'Float', bool: 'Bool', enum: 'Enum', key: 'Key'};
   // 타입 드롭다운에 마우스를 올리면 보이는 설명
   static TIPS = {
     id: 'ID — 행마다 겹치지 않는 번호(정수). 테이블당 하나, 맨 앞 열',
@@ -13,6 +13,7 @@ export class Table {
     float: 'Float — 실수. 소수점 있는 숫자 (예: 0.5, 1.25)',
     bool: 'Bool — 참/거짓. true 또는 false (체크박스)',
     enum: 'Enum — 정해진 값 중 하나 (예: 검, 활, 지팡이). 칸에 적은 값이 목록이 되고, 앞 글자만 쳐도 자동 완성됩니다. JSON에는 글자로 나갑니다',
+    key: 'Key — 겹치지 않는 글자 키 (예: 10001011.CornSeed.Text_En). ⚙에서 원본 테이블과 합칠 열을 고르면 앞부분을 만들어 주고, 칸에는 뒷부분만 적습니다. JSON에는 글자로 나갑니다',
   };
 
   // refs: 이 테이블의 ID가 가리키는 다른 테이블 이름들 (Localization → items, Cost → Structure·Unit).
@@ -55,8 +56,9 @@ export class Table {
   // 'JSON에 포함'(prefixOut)을 켠 테이블만 "item_1001" 문자로 나간다
   get prefixInJson() { return !!(this.prefixOut && this.prefix && !this.numPrefix); }
 
-  // 숫자 접두사(12): 글자 접두사처럼 칸 앞에 붙여 보이기만 하고 칸에는 뒤 번호(1001)만 적는다. 다른 점은 JSON에 둘을 합친 정수(121001)로 나가는 것
-  get numPrefix() { return /^\d+$/.test(this.prefix) ? this.prefix : ''; }
+  // 숫자 접두사(12): 글자 접두사처럼 칸 앞에 붙여 보이기만 하고 칸에는 뒤 번호(1001)만 적는다.
+  // 'JSON에 포함'을 켜면 둘을 합친 정수(121001)로 나간다(글자 접두사는 "item_1001" 문자). 숫자를 적으면 저절로 켜진다(GridView)
+  get numPrefix() { return this.prefixOut && /^\d+$/.test(this.prefix) ? this.prefix : ''; }
 
   // 다른 테이블과 맞춰 볼 번호 = JSON에 나가는 번호 (12 + 1001 → '121001', 앞의 0은 뺀다). 빈 칸은 ''
   idKey(v) { return v === '' ? '' : String(+(this.numPrefix + v)); }
@@ -95,6 +97,7 @@ export class Table {
   typeName(c) {
     if (c.linked) return `${Table.TYPES[c.type]} · ${this.refs.join(', ')}에서 가져옴`;
     if (c.type === 'enum') return `Enum: ${this.enumValues(this.cols.indexOf(c)).join(', ')}`;
+    if (c.type === 'key' && c.keySrc?.table && c.keySrc.cols?.length) return `Key: ${c.keySrc.table}(${c.keySrc.cols.join(' + ')}), 구분 \`${c.keySrc.sep}\``; // 설명서에서 되살린다 (MetaDoc)
     return !c.id ? Table.TYPES[c.type] : this.prefixInJson ? 'ID · String' : 'ID · Int';
   }
 
@@ -110,7 +113,7 @@ export class Table {
 
   static conv(v, type) {
     if (type === 'bool') return v === 'true';
-    if (v === '') return type === 'string' || type === 'enum' ? '' : null;
+    if (v === '') return type === 'string' || type === 'enum' || type === 'key' ? '' : null;
     if (type === 'int') return parseInt(v, 10);
     if (type === 'float') return Number(v);
     return v;
@@ -191,6 +194,10 @@ export class Table {
         : other ? `${other} 테이블에도 ${k}이(가) 있습니다${this.prefix && !this.numPrefix ? " (접두사는 JSON에 안 나가서 같은 번호가 됩니다)" : ""}` : '';
       // 우클릭으로 숨긴 경고는 칠하지 않는다(hushed: 다시 보기 메뉴와 툴팁용)
       return !warn ? {} : this.quiet.includes(k) ? {hushed: warn} : {warn};
+    }
+    if (col.type === 'key') { // 겹치는 키만 오류 (빈 칸은 괜찮다)
+      const d = (ctx.keyDups ||= {})[c] ||= dups(this.rows.map(r => r[c]));
+      return v !== '' && d.has(v) ? {bad: '같은 Key가 다른 줄에도 있습니다'} : {};
     }
     return Table.valid(v, col.type) ? {} : {bad: Table.TYPES[col.type] + ' 값이 아닙니다'};
   }
@@ -288,7 +295,7 @@ export class Table {
 
   pasteValue(c, v) {
     v = v.trim();
-    if (c.id) return this.prefix && !this.numPrefix && v.startsWith(this.prefix) ? v.slice(this.prefix.length) : v;
+    if (c.id) return this.prefix && !/^\d+$/.test(this.prefix) && v.startsWith(this.prefix) ? v.slice(this.prefix.length) : v;
     if (c.type === 'bool') { // 엑셀의 TRUE/FALSE, 1/0 등은 알아보고, 모르는 값은 그대로 둔다(빨간 칸)
       const b = v.toLowerCase();
       return ['true', '1', 'yes', 'y', 'o'].includes(b) ? 'true' : ['false', '0', 'no', 'n', 'x', ''].includes(b) ? 'false' : v;

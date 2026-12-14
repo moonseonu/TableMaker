@@ -101,8 +101,8 @@ export class GridHtml {
       : `연결 끊김. 누르면 ${esc(t.refs.join(' · '))}의 ${esc(c.name)} 값으로 다시 채웁니다`}">${LINK_ICON}</button>`;
     // 접두사·참조는 처음 한 번 정하는 설정이라 ⚙ 안에 둔다. 설정돼 있으면 ⚙가 파랗다
     if (c.id) h += `<details class="opt idopt"><summary class="ico${t.prefix || t.refs.length ? ' set' : ''}" title="ID 설정 (접두사 · 참조)">⚙</summary><div class="pop">` +
-      `<label title="글자(item_)는 화면에만 붙고 JSON에는 번호만 정수로 나갑니다. 숫자(12)면 JSON에 번호와 합친 정수(121001)로 나갑니다">접두사 <input class="prefix" value="${esc(t.prefix)}" placeholder="예: item_ · 12"></label>` +
-      `<label title="켜면 JSON에 접두사까지 붙여 &quot;item_1001&quot; 같은 문자로 내보냅니다 (숫자 접두사는 해당 없음)"><input type="checkbox" class="pout"${t.prefixOut ? ' checked' : ''}${t.numPrefix ? ' disabled' : ''}> JSON에 포함</label>` +
+      `<label title="글자(item_)는 화면에만 붙고 JSON에는 번호만 정수로 나갑니다. 숫자(12)를 적으면 JSON에 포함이 켜져 번호와 합친 정수(121001)로 나갑니다">접두사 <input class="prefix" value="${esc(t.prefix)}" placeholder="예: item_ · 12"></label>` +
+      `<label title="켜면 JSON에 접두사까지 붙여 &quot;item_1001&quot; 같은 문자로 내보냅니다 (숫자 접두사는 합친 정수 121001)"><input type="checkbox" class="pout"${t.prefixOut ? ' checked' : ''}> JSON에 포함</label>` +
       `<label title="${cands.length ? 'ID가 다른 테이블의 ID를 가리킬 때 (예: Localization → items). 여러 테이블을 고를 수 있고, 이름이 같은 열은 그 ID가 있는 테이블 값으로 채워집니다' : '참조할 수 있는 다른 테이블(ID 열이 있는 탭)이 없습니다'}">` +
       `<input type="checkbox" class="refon"${t.refs.length ? ' checked' : ''}${cands.length ? '' : ' disabled'}> 다른 테이블 참조</label>` +
       // 참조 중이면 대상 테이블을 체크로 고른다 (여러 개 가능)
@@ -111,6 +111,7 @@ export class GridHtml {
       this.idColorOpt() + '</div></details>';
     // Enum 값 목록 보기(보기만). 칸을 고칠 때마다 바뀌어서 열 때 채운다(onToggle)
     h += this.translateHead(c, i); // String 열: 문A 다른 열을 번역해서 채우기 (ColumnTranslate)
+    if (c.type === 'key' && !c.linked) h += this.keyOptHtml(c, i); // Key: 원본 · 합칠 열 · 키 만들기 (KeyMaker)
     if (c.type === 'enum' && !c.linked) h += `<details class="opt enumopt" data-c="${i}"><summary class="ico" title="Enum 값 목록 보기">⚙</summary><div class="pop"></div></details>`;
     // 정렬은 ID 열만, ⚙처럼 창을 열어 오름 · 내림을 누를 때 한 번만 (자동 정렬은 하지 않는다: ID를 고쳐도 행이 그 자리에 있게)
     if (c.id) h += '<details class="opt sortopt"><summary class="ico sort" title="ID 정렬">⇅</summary><div class="pop">' +
@@ -121,7 +122,8 @@ export class GridHtml {
   // 참조 대상에서 가져온 칸(linked)은 회색으로 잠근다. Tab 키로는 건너뛴다
   cellHtml(c, ci, v, attr) {
     // ID 칸: 접두사 이름표 + 입력칸 (숫자 접두사도 이름표만, JSON에서 합쳐진다)
-    if (c.id) return `<td><div class="idbox"><span class="pre${this.t.numPrefix ? ' digits-pre' : ''}">${esc(this.t.prefix)}</span><input ${attr} data-c="0" value="${esc(v)}" inputmode="numeric" placeholder="번호"></div></td>`;
+    if (c.id) return `<td><div class="idbox"><span class="pre${/^\d+$/.test(this.t.prefix) ? ' digits-pre' : ''}">${esc(this.t.prefix)}</span><input ${attr} data-c="0" value="${esc(v)}" inputmode="numeric" placeholder="번호"></div></td>`;
+    if (c.type === 'key' && !c.linked) return this.keyCellHtml(ci, v, attr); // Key 칸: 앞부분 이름표 + 뒷부분 (KeyMaker)
     // Bool 칸은 값이 true · false · 빈칸일 때만 체크박스. 그 외 값은 글자 그대로 보여주고 빨간 칸이 된다(타입을 바꿔도 값은 그대로라서)
     if (c.type === 'bool' && /^(true|false|)$/.test(v)) return `<td class="chk${c.linked ? ' linked' : ''}"><input type="checkbox" ${attr} data-c="${ci}"${v === 'true' ? ' checked' : ''}${c.linked ? ' disabled' : ''}></td>`;
     return `<td${c.linked ? ' class="linked"' : ''}><input ${attr} data-c="${ci}" value="${esc(v)}"${c.linked ? ' readonly tabindex="-1"' : ''}></td>`;

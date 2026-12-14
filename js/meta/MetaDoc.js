@@ -12,7 +12,7 @@ const HEAD = {
   type: ['type', 'datatype', 'valuetype', 'kind', '타입', '자료형', '데이터타입', '형식', '형'],
 };
 // Meta 시트의 타입 이름 → 툴의 열 타입. 모르는 타입은 그대로 둔다. Enum 값 목록은 열에 적힌 값이다
-const TYPES = {int: 'int', integer: 'int', long: 'int', float: 'float', double: 'float', string: 'string', enum: 'enum', bool: 'bool', boolean: 'bool'};
+const TYPES = {int: 'int', integer: 'int', long: 'int', float: 'float', double: 'float', string: 'string', enum: 'enum', key: 'key', bool: 'bool', boolean: 'bool'};
 
 // 설명서 표 칸 안의 | 와 줄바꿈은 이스케이프
 const mdEsc = s => (s || '').replace(/\|/g, '\\|').replace(/\n/g, '<br>');
@@ -46,14 +46,16 @@ export class MetaDoc {
       let m;
       if (col.id) {
         const pre = /`([^`]*)`/.exec(type);
-        if (pre && !t.prefix) {
-          t.prefix = pre[1];
-          // 숫자 접두사: JSON에는 합친 번호(121001)로 나갔으니 칸에는 뒤 번호(1001)만 남긴다
-          if (t.numPrefix) t.rows.forEach(r => { if (r[i].startsWith(t.numPrefix)) r[i] = r[i].slice(t.numPrefix.length); });
-        }
-        t.prefixOut = /^ID · (String|문자)/.test(type) && !!t.prefix;
+        const had = t.prefix;
+        if (pre && !t.prefix) t.prefix = pre[1];
+        t.prefixOut = /^ID · (String|문자)|합친 정수/.test(type) && !!t.prefix;
+        // 숫자 접두사를 합쳐 내보낸 표: JSON에는 121001로 나갔으니 칸에는 뒤 번호(1001)만 남긴다
+        if (!had && t.numPrefix) t.rows.forEach(r => { if (r[i].startsWith(t.numPrefix)) r[i] = r[i].slice(t.numPrefix.length); });
       } else if ((m = /^(.+?) · (.+)에서 가져옴$/.exec(type))) {
         if (t.hasId) for (const n of m[2].split(/\s*,\s*/)) if (!t.refs.includes(n)) t.refs.push(n); // 이 열은 참조를 켜면 다시 연결된다
+      } else if ((m = /^Key(?:: (.+)\((.*)\), 구분 `(.*)`)?$/.exec(type))) { // Key 열과 앞부분을 만드는 원본 (KeySource)
+        if (col.type !== 'key') t.setType(i, 'key');
+        if (m[1]) col.keySrc = {table: m[1], cols: m[2].split(' + '), sep: m[3]};
       } else if (/^Enum(:|$)/.test(type)) { // 'Enum: 검, 활'의 목록은 칸 값에서 다시 나온다
         if (col.type !== 'enum') t.setType(i, 'enum');
       } else if (typeKey[type] && typeKey[type] !== col.type) t.setType(i, typeKey[type]);
